@@ -1,0 +1,7 @@
+﻿strategy,k,group,queries,scored_queries,mean_recall_at_k,mean_ndcg_at_k,no_result_queries,no_result_correct,measured_at
+hybrid_replay_rrf_tiebreak_techcond,5,ALL,15,14,0.9381,0.9406,1,1,2026-10-30T21:38:48.653096
+hybrid_replay_rrf_tiebreak_techcond,5,EXACT,4,4,1.0000,0.9799,0,0,2026-10-30T21:38:48.653096
+hybrid_replay_rrf_tiebreak_techcond,5,BROAD,1,1,0.8333,0.9808,0,0,2026-10-30T21:38:48.653096
+hybrid_replay_rrf_tiebreak_techcond,5,CONTENT,5,5,0.9000,0.9652,0,0,2026-10-30T21:38:48.653096
+hybrid_replay_rrf_tiebreak_techcond,5,SEMANTIC,4,4,0.9500,0.8604,0,0,2026-10-30T21:38:48.653096
+hybrid_replay_rrf_tiebreak_techcond,5,NO_RESULT,1,0,,,1,1,2026-10-30T21:38:48.653096
