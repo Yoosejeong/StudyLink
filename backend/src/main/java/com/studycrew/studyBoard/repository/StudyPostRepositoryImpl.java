@@ -169,6 +169,40 @@ public class StudyPostRepositoryImpl implements StudyPostRepositoryCustom {
                 .collect(Collectors.toList());
     }
 
+    // Hybrid 검색 후보용: 최신순이 아닌 FULLTEXT 관련도순, 동점이면 최신 글 우선
+    @SuppressWarnings("unchecked")
+    @Override
+    public List<Long> findFulltextIdsByRelevance(String rawKeyword, StudyStatus status, int limit) {
+        if (!hasText(rawKeyword)) {
+            return List.of();
+        }
+        String keyword = sanitizeFulltextKeyword(rawKeyword);
+        if (keyword.isEmpty()) {
+            return List.of();
+        }
+
+        StringBuilder sql = new StringBuilder("""
+                SELECT id FROM study_posts
+                WHERE deleted = false
+                  AND MATCH(title, content) AGAINST (:keyword IN BOOLEAN MODE)
+                """);
+        if (status != null) {
+            sql.append(" AND study_status = :status");
+        }
+        sql.append(" ORDER BY MATCH(title, content) AGAINST (:keyword IN BOOLEAN MODE) DESC, id DESC LIMIT :limit");
+
+        Query query = em.createNativeQuery(sql.toString());
+        query.setParameter("keyword", keyword);
+        query.setParameter("limit", limit);
+        if (status != null) {
+            query.setParameter("status", status.name());
+        }
+
+        return ((List<?>) query.getResultList()).stream()
+                .map(id -> ((Number) id).longValue())
+                .toList();
+    }
+
     private String sanitizeFulltextKeyword(String keyword) {
         return keyword.replaceAll("[+\\-><()~*\"@]+", " ").trim();
     }
