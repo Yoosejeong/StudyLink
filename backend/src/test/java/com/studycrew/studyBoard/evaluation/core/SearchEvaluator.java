@@ -83,6 +83,12 @@ public class SearchEvaluator {
                     noResultCorrect, noResultQueries, latency.p50Ms(), latency.p95Ms());
         }
 
+        public String toQualityLine() {
+            return String.format(Locale.ROOT, "[%s] %-9s queries=%2d recall@%d=%s ndcg@%d=%s noResult=%d/%d",
+                    strategyName, group, queries, k, format(meanRecall), k, format(meanNdcg),
+                    noResultCorrect, noResultQueries);
+        }
+
         private static String format(Double value) {
             return value == null ? "-" : String.format(Locale.ROOT, "%.3f", value);
         }

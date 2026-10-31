@@ -39,13 +39,42 @@ public final class CsvReportWriter {
     }
 
     public static Path writeQueryResults(EvaluationRun run, Path dir) {
-        Stream<List<String>> rows = run.results().stream().map(r -> queryRow(run, r));
-        return write(dir.resolve(run.strategyName() + "-queries.csv"), QUERY_HEADER, rows);
+        return writeQueryResults(run, dir, true);
+    }
+
+    // includeLatency=false: 저장된 후보로 재계산한 결과처럼 측정 시간이 실제 검색 지연시간이 아닐 때
+    public static Path writeQueryResults(EvaluationRun run, Path dir, boolean includeLatency) {
+        Stream<List<String>> rows = run.results().stream()
+                .map(r -> queryRow(run, r))
+                .map(row -> includeLatency ? row : withoutQueryLatency(row));
+        return write(dir.resolve(run.strategyName() + "-queries.csv"),
+                includeLatency ? QUERY_HEADER : withoutQueryLatency(QUERY_HEADER), rows);
     }
 
     public static Path writeSummary(List<EvaluationRun> runs, Path dir, String fileName) {
-        Stream<List<String>> rows = runs.stream().flatMap(run -> run.summaries().stream()).map(CsvReportWriter::summaryRow);
-        return write(dir.resolve(fileName), SUMMARY_HEADER, rows);
+        return writeSummary(runs, dir, fileName, true);
+    }
+
+    public static Path writeSummary(List<EvaluationRun> runs, Path dir, String fileName, boolean includeLatency) {
+        Stream<List<String>> rows = runs.stream()
+                .flatMap(run -> run.summaries().stream())
+                .map(CsvReportWriter::summaryRow)
+                .map(row -> includeLatency ? row : withoutSummaryLatency(row));
+        return write(dir.resolve(fileName), includeLatency ? SUMMARY_HEADER : withoutSummaryLatency(SUMMARY_HEADER), rows);
+    }
+
+    public static Path writeCsv(Path path, List<String> header, List<List<String>> rows) {
+        return write(path, header, rows.stream());
+    }
+
+    // QUERY_HEADER 마지막 4개가 latency 컬럼
+    private static List<String> withoutQueryLatency(List<String> row) {
+        return row.subList(0, row.size() - 4);
+    }
+
+    // SUMMARY_HEADER의 latency_samples ~ latency_max_ms (index 9~13)
+    private static List<String> withoutSummaryLatency(List<String> row) {
+        return Stream.concat(row.subList(0, 9).stream(), row.subList(14, row.size()).stream()).toList();
     }
 
     private static List<String> queryRow(EvaluationRun run, QueryResult r) {
