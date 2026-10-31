@@ -7,6 +7,7 @@ import com.studycrew.studyBoard.ai.StudyRecommender.AiRecommendation.Pick;
 import com.studycrew.studyBoard.ai.StudySearchTool.SearchResult;
 import com.studycrew.studyBoard.ai.StudySearchTool.StudySummary;
 import com.studycrew.studyBoard.ai.hybrid.KeywordEmbeddingModel;
+import com.studycrew.studyBoard.ai.ratelimit.AiSearchRateLimiter;
 import com.studycrew.studyBoard.ai.vector.StudyPostVectorService;
 import com.studycrew.studyBoard.ai.vector.VectorSearchException;
 import com.studycrew.studyBoard.enums.Category;
@@ -26,6 +27,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import java.time.Duration;
@@ -71,6 +73,7 @@ class AiSearchIntegrationTest {
     private static final long JAVA_CLOSED = 6;
     private static final long JAVA_DELETED_LATER = 7;
 
+    @MockitoBean AiSearchRateLimiter aiSearchRateLimiter;
     @Autowired JdbcTemplate jdbcTemplate;
     @Autowired QdrantClient qdrantClient;
     @MockitoSpyBean StudyPostVectorService vectorService;
@@ -252,7 +255,7 @@ class AiSearchIntegrationTest {
 
     private AiSearchResponse search(String message, String keyword) {
         recommender.keyword = keyword;
-        return aiSearchService.search(message);
+        return aiSearchService.search("user@test.com", message);
     }
 
     private List<Long> ids(AiSearchResponse response) {

@@ -8,6 +8,7 @@ import com.studycrew.studyBoard.ai.StudySearchTool.StudySummary;
 import com.studycrew.studyBoard.ai.hybrid.StudyPostHybridSearchService;
 import com.studycrew.studyBoard.ai.hybrid.tech.TechCondition;
 import com.studycrew.studyBoard.ai.hybrid.tech.TechQueryParser;
+import com.studycrew.studyBoard.ai.ratelimit.AiSearchRateLimiter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -28,8 +29,9 @@ public class AiSearchService {
 
     private final StudyRecommender studyRecommender;
     private final StudySearchTool studySearchTool;
+    private final AiSearchRateLimiter aiSearchRateLimiter;
 
-    public AiSearchResponse search(String message) {
+    public AiSearchResponse search(String email, String message) {
         AiSearchSession session = new AiSearchSession(message);
         // 기술 조건이 불명확하면 Gemini를 호출하지 않고 조건 확인을 요청
         TechCondition condition = TechQueryParser.parse(message);
@@ -38,6 +40,9 @@ public class AiSearchService {
         if (condition.status() == TechCondition.Status.AMBIGUOUS) {
             return finish(session, AiSearchResponse.needsClarification(), "AMBIGUOUS_QUERY", false);
         }
+
+        // 대체 검색도 Gemini Embedding을 호출하므로, 거절이 아래 Gemini 예외 처리로 들어가지 않도록 try 밖에서 확인
+        aiSearchRateLimiter.acquire(email);
 
         AiRecommendation recommendation;
         long start = System.currentTimeMillis();

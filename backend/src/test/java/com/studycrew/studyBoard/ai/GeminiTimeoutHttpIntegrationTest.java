@@ -5,6 +5,7 @@ import com.studycrew.studyBoard.ai.AiSearchResponse.Recommendation;
 import com.studycrew.studyBoard.ai.AiSearchResponse.Status;
 import com.studycrew.studyBoard.ai.hybrid.HybridSearchResult;
 import com.studycrew.studyBoard.ai.hybrid.StudyPostHybridSearchService;
+import com.studycrew.studyBoard.ai.ratelimit.AiSearchRateLimiter;
 import com.studycrew.studyBoard.enums.StudyStatus;
 import com.studycrew.studyBoard.support.FulltextIndexTestSupport;
 import com.sun.net.httpserver.HttpExchange;
@@ -24,6 +25,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.retry.support.RetryTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import java.io.IOException;
@@ -80,6 +82,7 @@ class GeminiTimeoutHttpIntegrationTest {
 
     @Autowired AiSearchService aiSearchService;
     @MockitoSpyBean StudyPostHybridSearchService hybridSearchService;
+    @MockitoBean AiSearchRateLimiter aiSearchRateLimiter;
     @Autowired JdbcTemplate jdbcTemplate;
     @Autowired ApplicationContext context;
 
@@ -151,7 +154,7 @@ class GeminiTimeoutHttpIntegrationTest {
         GEMINI.embedding = Step.DELAY;
 
         long start = System.currentTimeMillis();
-        AiSearchResponse response = aiSearchService.search("Java 스터디 찾아줘");
+        AiSearchResponse response = aiSearchService.search("user@test.com", "Java 스터디 찾아줘");
         long elapsed = System.currentTimeMillis() - start;
 
         assertThat(response.status()).isEqualTo(Status.SEARCH_RESULTS_ONLY);
@@ -166,7 +169,7 @@ class GeminiTimeoutHttpIntegrationTest {
         GEMINI.chat.add(Step.UNAVAILABLE);
         GEMINI.embedding = Step.UNAVAILABLE;
 
-        aiSearchService.search("Java 스터디 찾아줘");
+        aiSearchService.search("user@test.com", "Java 스터디 찾아줘");
 
         assertThat(GEMINI.chatRequests.get()).isEqualTo(1);
         assertThat(output).contains("cause=GEMINI_CALL_FAILED_BEFORE_TOOL").doesNotContain("cause=GEMINI_TIMEOUT");
@@ -178,7 +181,7 @@ class GeminiTimeoutHttpIntegrationTest {
         GEMINI.chat.add(Step.DELAY);
         GEMINI.embedding = Step.DELAY;
 
-        AiSearchResponse response = aiSearchService.search("Java 스터디 찾아줘");
+        AiSearchResponse response = aiSearchService.search("user@test.com", "Java 스터디 찾아줘");
 
         assertThat(response.status()).isEqualTo(Status.SEARCH_RESULTS_ONLY);
         assertThat(ids(response)).containsExactly(JAVA);
