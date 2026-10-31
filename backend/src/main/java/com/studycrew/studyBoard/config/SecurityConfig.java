@@ -96,6 +96,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/login", "/api/s3/presign/**", "/api/logout/", "/api/signUp","/api/study-posts", "/api/reissue","/v3/api-docs/**","/swagger-ui/**","/swagger-ui.html", "/actuator/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/study-posts/**", "/api/ai/test").permitAll()
                         .requestMatchers("/api/user").hasRole("USER")
+                        // 전체 재임베딩·Gemini 직접 호출 경로라 일반 사용자에게 열지 않는다
+                        .requestMatchers("/api/ai/vector/**").hasRole("ADMIN")
                         .anyRequest().authenticated());
 
         //세션 설정 -> STATELESS로 하기위해서 꼭 설정 해줘야함.

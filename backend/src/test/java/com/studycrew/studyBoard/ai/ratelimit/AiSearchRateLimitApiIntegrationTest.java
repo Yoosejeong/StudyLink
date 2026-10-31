@@ -223,6 +223,34 @@ class AiSearchRateLimitApiIntegrationTest {
     }
 
     @Test
+    void 일반_사용자는_Vector_관리_API를_호출할_수_없다() throws Exception {
+        String token = "Bearer " + token(USER, "ROLE_USER");
+
+        mockMvc.perform(post("/api/ai/vector/index").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/ai/vector/search").param("query", "java").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(vectorService);
+    }
+
+    @Test
+    void 비로그인_사용자도_Vector_관리_API를_호출할_수_없다() throws Exception {
+        mockMvc.perform(post("/api/ai/vector/index")).andExpect(status().isForbidden());
+
+        verifyNoInteractions(vectorService);
+    }
+
+    @Test
+    void 관리자는_Vector_관리_API를_호출할_수_있다() throws Exception {
+        mockMvc.perform(post("/api/ai/vector/index")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token("admin@test.com", "ROLE_ADMIN")))
+                .andExpect(status().isOk());
+
+        verify(vectorService).indexAll();
+    }
+
+    @Test
     void Rate_Limiter에만_전용_연결이_주입되고_인증은_기존_연결을_유지한다() {
         LettuceConnectionFactory shared = context.getBean("redisConnectionFactory", LettuceConnectionFactory.class);
         Object limiterTemplate = ReflectionTestUtils.getField(rateLimiter, "redis");
