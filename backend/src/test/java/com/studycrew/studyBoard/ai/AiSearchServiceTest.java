@@ -1,5 +1,6 @@
 package com.studycrew.studyBoard.ai;
 
+import com.fasterxml.jackson.core.JsonParseException;
 import com.studycrew.studyBoard.ai.AiSearchResponse.Recommendation;
 import com.studycrew.studyBoard.ai.AiSearchResponse.Status;
 import com.studycrew.studyBoard.ai.StudyRecommender.AiRecommendation;
@@ -8,7 +9,11 @@ import com.studycrew.studyBoard.ai.StudySearchTool.StudySummary;
 import com.studycrew.studyBoard.enums.Category;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
+import java.io.InterruptedIOException;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
@@ -21,8 +26,10 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+@ExtendWith(OutputCaptureExtension.class)
 class AiSearchServiceTest {
 
     private static final StudySummary JAVA = new StudySummary(1L, "Java 백엔드 스터디", Category.BACKEND, "자바로 서버를 만듭니다.");
@@ -155,6 +162,103 @@ class AiSearchServiceTest {
         failingService().search("Java와 Kotlin 또는 React 스터디");
 
         verify(searchTool, never()).search(anyString(), any(), any());
+    }
+
+    @Test
+    void Tool_호출_전_timeout이면_대체_검색을_실행하고_원인을_BEFORE_TOOL로_남긴다(CapturedOutput output) {
+        doAnswer(invocation -> {
+            invocation.<AiSearchSession>getArgument(2).addCandidates(List.of(JAVA));
+            return null;
+        }).when(searchTool).search(anyString(), any(), any());
+
+        AiSearchResponse response = service(session -> { throw timeout(); }).search("Java 스터디 찾아줘");
+
+        assertThat(response.status()).isEqualTo(Status.SEARCH_RESULTS_ONLY);
+        verify(searchTool, times(1)).search(anyString(), any(), any());
+        assertThat(output).contains("cause=GEMINI_TIMEOUT_BEFORE_TOOL");
+    }
+
+    @Test
+    void Tool이_검색을_완료한_뒤_timeout이면_다시_검색하지_않고_검증된_후보를_순서대로_반환한다(CapturedOutput output) {
+        AiSearchResponse response = service(session -> {
+            completeToolSearch(session, "OK", JAVA, SPRING);
+            throw timeout();
+        }).search("Java 스터디 찾아줘");
+
+        assertThat(response.status()).isEqualTo(Status.SEARCH_RESULTS_ONLY);
+        assertThat(response.recommendations()).extracting(Recommendation::studyPostId).containsExactly(1L, 2L);
+        assertThat(response.recommendations()).allSatisfy(r -> assertThat(r.reason()).isNull());
+        verify(searchTool, never()).search(anyString(), any(), any());
+        assertThat(output).contains("cause=GEMINI_TIMEOUT_AFTER_TOOL");
+    }
+
+    @Test
+    void Tool이_결과_없음으로_완료한_뒤_timeout이면_다시_검색하지_않고_결과_없음이다() {
+        AiSearchResponse response = service(session -> {
+            completeToolSearch(session, "NO_RESULT");
+            throw timeout();
+        }).search("Rust 스터디 찾아줘");
+
+        assertThat(response.status()).isEqualTo(Status.NO_RESULT);
+        verify(searchTool, never()).search(anyString(), any(), any());
+    }
+
+    @Test
+    void Tool이_조건_불명확으로_완료한_뒤_timeout이면_조건_확인을_요청한다() {
+        AiSearchResponse response = service(session -> {
+            session.recordToolCall();
+            session.markAmbiguous();
+            session.recordToolResult("AMBIGUOUS");
+            throw timeout();
+        }).search("Java 스터디 찾아줘");
+
+        assertThat(response.status()).isEqualTo(Status.NEEDS_CLARIFICATION);
+        verify(searchTool, never()).search(anyString(), any(), any());
+    }
+
+    @Test
+    void Tool이_호출됐지만_키워드_오류나_실행_실패로_검색을_완료하지_못했으면_Tool_호출_전과_같이_대체_검색한다(CapturedOutput output) {
+        AiSearchResponse response = service(session -> {
+            session.recordToolCall();
+            session.recordToolResult("INVALID_KEYWORD");
+            session.recordToolCall();
+            session.recordToolFailure();
+            throw timeout();
+        }).search("Java 스터디 찾아줘");
+
+        verify(searchTool, times(1)).search(anyString(), any(), any());
+        assertThat(response.status()).isEqualTo(Status.NO_RESULT);
+        assertThat(output).contains("cause=GEMINI_TIMEOUT_BEFORE_TOOL");
+    }
+
+    @Test
+    void Tool_호출_후_응답_파싱_실패도_검증된_후보를_재사용하고_timeout과_구분한다(CapturedOutput output) {
+        AiSearchResponse response = service(session -> {
+            completeToolSearch(session, "OK", JAVA);
+            throw new IllegalStateException("parse", new JsonParseException(null, "bad json"));
+        }).search("Java 스터디 찾아줘");
+
+        assertThat(response.status()).isEqualTo(Status.SEARCH_RESULTS_ONLY);
+        verify(searchTool, never()).search(anyString(), any(), any());
+        assertThat(output).contains("cause=GEMINI_RESPONSE_PARSE_FAILED_AFTER_TOOL").doesNotContain("GEMINI_TIMEOUT");
+    }
+
+    @Test
+    void timeout이_아닌_호출_오류는_GEMINI_CALL_FAILED로_구분한다(CapturedOutput output) {
+        service(session -> { throw new IllegalStateException("503 UNAVAILABLE"); }).search("Java 스터디 찾아줘");
+
+        assertThat(output).contains("cause=GEMINI_CALL_FAILED_BEFORE_TOOL").doesNotContain("GEMINI_TIMEOUT");
+    }
+
+    // google-genai SDK는 OkHttp timeout(InterruptedIOException)을 감싼 예외를 던진다
+    private RuntimeException timeout() {
+        return new IllegalStateException("Gemini call failed", new InterruptedIOException("timeout"));
+    }
+
+    private void completeToolSearch(AiSearchSession session, String status, StudySummary... studies) {
+        session.recordToolCall();
+        session.addCandidates(List.of(studies));
+        session.recordToolResult(status);
     }
 
     private AiSearchService service(Function<AiSearchSession, AiRecommendation> behavior) {

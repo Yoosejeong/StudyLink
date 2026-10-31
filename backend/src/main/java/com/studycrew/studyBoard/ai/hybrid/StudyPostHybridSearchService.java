@@ -1,5 +1,6 @@
 package com.studycrew.studyBoard.ai.hybrid;
 
+import com.studycrew.studyBoard.ai.GeminiHttp;
 import com.studycrew.studyBoard.ai.hybrid.tech.TechCondition;
 import com.studycrew.studyBoard.ai.hybrid.tech.TechCondition.Status;
 import com.studycrew.studyBoard.ai.hybrid.tech.TechConditionMatcher;
@@ -114,7 +115,8 @@ public class StudyPostHybridSearchService {
                     .map(VectorSearchResult::studyPostId)
                     .toList();
         } catch (RuntimeException e) {
-            log.warn("Hybrid 검색: Vector 검색 실패, FULLTEXT 결과만 사용합니다. cause={}", e.toString());
+            log.warn("Hybrid 검색: Vector 검색 실패, FULLTEXT 결과만 사용합니다. vectorFallback={}, cause={}",
+                    GeminiHttp.isTimeout(e) ? "TIMEOUT" : "ERROR", e.toString());
             return List.of();
         }
     }

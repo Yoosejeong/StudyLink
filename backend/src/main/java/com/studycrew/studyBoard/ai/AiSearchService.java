@@ -46,12 +46,35 @@ public class AiSearchService {
             log.info("AI search Gemini chat completed: requestId={}, elapsedMs={}, toolCalls={}, toolFailures={}",
                     session.requestId(), System.currentTimeMillis() - start, session.toolCalls(), session.toolFailures());
         } catch (RuntimeException e) {
-            String cause = isResponseParseFailure(e) ? "GEMINI_RESPONSE_PARSE_FAILED" : "GEMINI_CALL_FAILED";
-            log.warn("AI search Gemini chat failed: requestId={}, cause={}, elapsedMs={}, toolCalls={}, exception={}",
-                    session.requestId(), cause, System.currentTimeMillis() - start, session.toolCalls(), exceptionChain(e));
-            return searchWithoutRecommender(message, condition, session, cause);
+            // Tool이 검색을 끝냈다면 Tool 호출 이후(추천 생성 단계)의 실패이므로 검증된 결과를 재사용한다
+            boolean afterTool = session.hasCompletedSearch();
+            String cause = failureKind(e) + (afterTool ? "_AFTER_TOOL" : "_BEFORE_TOOL");
+            log.warn("AI search Gemini chat failed: requestId={}, cause={}, elapsedMs={}, toolCalls={}, toolResults={}, exception={}",
+                    session.requestId(), cause, System.currentTimeMillis() - start, session.toolCalls(),
+                    session.toolResults(), exceptionChain(e));
+            return afterTool
+                    ? fromCompletedSearch(session, cause)
+                    : searchWithoutRecommender(message, condition, session, cause);
         }
         return verify(recommendation, session);
+    }
+
+    private String failureKind(RuntimeException e) {
+        if (GeminiHttp.isTimeout(e)) {
+            return "GEMINI_TIMEOUT";
+        }
+        return isResponseParseFailure(e) ? "GEMINI_RESPONSE_PARSE_FAILED" : "GEMINI_CALL_FAILED";
+    }
+
+    // 이미 Tool이 MySQL로 검증한 결과를 그대로 사용하고 다시 검색하지 않는다 (추천 이유 없음)
+    private AiSearchResponse fromCompletedSearch(AiSearchSession session, String cause) {
+        Map<Long, StudySummary> candidates = session.candidates();
+        if (!candidates.isEmpty()) {
+            return finish(session, AiSearchResponse.searchResultsOnly(candidates.values()), cause, true);
+        }
+        return session.isAmbiguous()
+                ? finish(session, AiSearchResponse.needsClarification(), cause, true)
+                : finish(session, AiSearchResponse.noResult(), cause, true);
     }
 
     // Gemini가 추천한 ID 중 이번 요청에서 Tool이 반환한 검증된 후보만 남긴다

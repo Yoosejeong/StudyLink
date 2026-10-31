@@ -1,11 +1,14 @@
 package com.studycrew.studyBoard.ai.vector;
 
+import com.google.genai.Client;
+import com.studycrew.studyBoard.ai.GeminiHttp;
 import io.qdrant.client.QdrantClient;
 import io.qdrant.client.QdrantGrpcClient;
 import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.ai.google.genai.GoogleGenAiEmbeddingConnectionDetails;
 import org.springframework.ai.google.genai.text.GoogleGenAiTextEmbeddingModel;
 import org.springframework.ai.google.genai.text.GoogleGenAiTextEmbeddingOptions;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -30,16 +33,24 @@ public class VectorSearchConfig {
     }
 
     @Bean
-    public EmbeddingModel geminiEmbeddingModel(VectorSearchProps props) {
+    public EmbeddingModel geminiEmbeddingModel(VectorSearchProps props,
+                                               @Value("${app.vector.embedding-timeout-ms:3000}") int timeoutMs,
+                                               @Value("${app.ai.gemini.base-url:}") String baseUrl) {
+        Client client = Client.builder()
+                .apiKey(props.geminiApiKey())
+                .httpOptions(GeminiHttp.options(timeoutMs, baseUrl))
+                .build();
         GoogleGenAiEmbeddingConnectionDetails connection = GoogleGenAiEmbeddingConnectionDetails.builder()
                 .apiKey(props.geminiApiKey())
+                .genAiClient(client)
                 .build();
         GoogleGenAiTextEmbeddingOptions options = GoogleGenAiTextEmbeddingOptions.builder()
                 .model(props.embeddingModel())
                 .dimensions(props.dimensions())
                 .build();
-        // 무료 호출량을 아끼기 위해 실패 시 1번만 재시도 (Spring AI 기본값은 10회)
-        RetryTemplate retryTemplate = RetryTemplate.builder().maxAttempts(2).fixedBackoff(2000).build();
+        // 검색 질문 임베딩이 실패하면 Hybrid가 FULLTEXT로 바로 대체하도록 재시도하지 않는다.
+        // 문서 임베딩(Qdrant 동기화)은 outbox가 백오프로 재시도하므로 여기서 중복 재시도하지 않는다
+        RetryTemplate retryTemplate = RetryTemplate.builder().maxAttempts(1).build();
         return new GoogleGenAiTextEmbeddingModel(connection, options, retryTemplate);
     }
 }

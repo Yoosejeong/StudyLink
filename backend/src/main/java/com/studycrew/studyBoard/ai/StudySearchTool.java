@@ -43,7 +43,7 @@ public class StudySearchTool {
         if (normalized.length() < 2 || normalized.length() > 50
                 || normalized.replaceAll("[+\\-><()~*\"@]+", " ").isBlank()) {
             log.info("AI searchStudies rejected: requestId={}, invalid keyword", requestId(session));
-            return new SearchResult("INVALID_KEYWORD", "검색어는 공백이나 검색 연산자만으로 구성할 수 없으며 2~50자여야 합니다.", List.of());
+            return record(session, new SearchResult("INVALID_KEYWORD", "검색어는 공백이나 검색 연산자만으로 구성할 수 없으며 2~50자여야 합니다.", List.of()));
         }
         // Vector 검색에는 Gemini가 바꿔 쓴 문장이 아니라 사용자의 원래 질문을 사용
         String query = session == null ? normalized : session.userMessage();
@@ -60,7 +60,7 @@ public class StudySearchTool {
                     session.markAmbiguous();
                 }
                 log.info("AI searchStudies completed: requestId={}, status=AMBIGUOUS", requestId(session));
-                return new SearchResult("AMBIGUOUS", "기술 조건이 불명확합니다. 원하는 기술 조합을 사용자에게 확인하세요.", List.of());
+                return record(session, new SearchResult("AMBIGUOUS", "기술 조건이 불명확합니다. 원하는 기술 조합을 사용자에게 확인하세요.", List.of()));
             }
 
             List<StudySummary> studies = summaries(outcome.results());
@@ -71,9 +71,9 @@ public class StudySearchTool {
                     requestId(session), studies.isEmpty() ? "NO_RESULT" : "OK", outcome.condition().status(),
                     outcome.condition().techIds(), outcome.condition().unknownTerms(),
                     studies.stream().map(StudySummary::studyPostId).toList());
-            return studies.isEmpty()
+            return record(session, studies.isEmpty()
                     ? new SearchResult("NO_RESULT", "조건에 맞는 모집글이 없습니다.", List.of())
-                    : new SearchResult("OK", "DB에서 검증된 모집글입니다.", studies);
+                    : new SearchResult("OK", "DB에서 검증된 모집글입니다.", studies));
         } catch (RuntimeException exception) {
             // Tool 예외는 Spring AI가 Gemini에 오류 문구로 전달하므로 세션에 따로 기록해 원인을 구분한다
             if (session != null) {
@@ -82,6 +82,14 @@ public class StudySearchTool {
             log.error("AI searchStudies failed: requestId={}", requestId(session), exception);
             throw exception;
         }
+    }
+
+    // Gemini가 Tool 결과를 받은 뒤 실패해도 이 결과를 재사용할 수 있도록 완료 상태를 남긴다
+    private SearchResult record(@Nullable AiSearchSession session, SearchResult result) {
+        if (session != null) {
+            session.recordToolResult(result.status());
+        }
+        return result;
     }
 
     private String requestId(@Nullable AiSearchSession session) {
