@@ -11,6 +11,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.retry.support.RetryTemplate;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
  * Spring AI의 Gemini Embedding 자동 설정은 API 키가 없는 환경(운영, 테스트)에서 앱 시작을 실패시키므로
@@ -19,6 +20,7 @@ import org.springframework.retry.support.RetryTemplate;
 @Configuration
 @ConditionalOnProperty(prefix = "app.vector", name = "enabled", havingValue = "true")
 @EnableConfigurationProperties(VectorSearchProps.class)
+@EnableScheduling   // Qdrant 동기화 outbox 처리 (VectorSyncScheduler)
 public class VectorSearchConfig {
 
     @Bean(destroyMethod = "close")
