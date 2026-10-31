@@ -16,10 +16,9 @@ public class AiSearchController {
     private final AiSearchService aiSearchService;
 
     @PostMapping("/search")
-    public ApiResponse<SearchResponse> search(@Valid @RequestBody SearchRequest request) {
-        return ApiResponse.onSuccess(new SearchResponse(aiSearchService.search(request.message())));
+    public ApiResponse<AiSearchResponse> search(@Valid @RequestBody SearchRequest request) {
+        return ApiResponse.onSuccess(aiSearchService.search(request.message()));
     }
 
     public record SearchRequest(@NotBlank @Size(max = 1000) String message) {}
-    public record SearchResponse(String answer) {}
 }
