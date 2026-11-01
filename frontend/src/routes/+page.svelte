@@ -4,26 +4,24 @@
 	import { goto, afterNavigate } from '$app/navigation';
 	import { Search } from 'lucide-svelte';
 
-	type CategoryCode =
-		| 'BACKEND'
-		| 'FRONTEND'
-		| 'MOBILE'
-		| 'DATA_AI'
-		| 'CLOUD_DEVOPS'
-		| 'ALGORITHM_CS'
-		| 'GAME'
-		| 'CERT';
+	import { CAT_LABEL, type CategoryCode } from '$lib/constants/category';
+	import { AI_SEARCH_ENABLED } from '$lib/api/aiSearch';
+	import AiSearchPanel from '$lib/components/AiSearchPanel.svelte';
 
-	const CAT_LABEL: Record<CategoryCode, string> = {
-		BACKEND: '백엔드',
-		FRONTEND: '프론트엔드',
-		MOBILE: '모바일',
-		DATA_AI: '데이터·AI',
-		CLOUD_DEVOPS: '클라우드·DevOps',
-		ALGORITHM_CS: '알고리즘·CS',
-		GAME: '게임·그래픽',
-		CERT: '자격증'
-	};
+	// 검색 모드 (AI 모드는 local/dev 빌드에서만 노출)
+	let searchMode: 'general' | 'ai' = 'general';
+	let aiAvailable = AI_SEARCH_ENABLED;
+
+	function switchToGeneral() {
+		searchMode = 'general';
+	}
+
+	function onAiNotEnabled() {
+		// 서버에 AI 엔드포인트가 없는 환경(404): 토글을 숨기고 일반 검색으로 복귀
+		aiAvailable = false;
+		searchMode = 'general';
+		alert('현재 환경에서는 AI 검색을 사용할 수 없어요. 일반 검색을 이용해 주세요.');
+	}
 
 	interface Study {
 		studyPostId: number;
@@ -304,6 +302,32 @@
 </script>
 
 <main class="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+	{#if aiAvailable}
+		<div class="mb-4 inline-flex rounded-lg bg-gray-100 p-1 text-sm" role="tablist" aria-label="검색 모드">
+			<button
+				type="button"
+				role="tab"
+				aria-selected={searchMode === 'general'}
+				on:click={() => (searchMode = 'general')}
+				class="rounded-md px-4 py-1.5 font-medium transition {searchMode === 'general'
+					? 'bg-white text-[#252A32] shadow-sm'
+					: 'text-gray-500 hover:text-[#252A32]'}">일반 검색</button
+			>
+			<button
+				type="button"
+				role="tab"
+				aria-selected={searchMode === 'ai'}
+				on:click={() => (searchMode = 'ai')}
+				class="rounded-md px-4 py-1.5 font-medium transition {searchMode === 'ai'
+					? 'bg-white text-[#252A32] shadow-sm'
+					: 'text-gray-500 hover:text-[#252A32]'}">AI 스터디 추천</button
+			>
+		</div>
+	{/if}
+
+	{#if searchMode === 'ai' && aiAvailable}
+		<AiSearchPanel onSwitchToGeneral={switchToGeneral} onNotEnabled={onAiNotEnabled} />
+	{:else}
 	<!-- 검색 바 -->
 	<div
 		class="flex w-full items-center gap-3 rounded-[10px] border border-[#E2E5E9] bg-white px-4 py-3 sm:px-5"
@@ -428,5 +452,6 @@
 				더보기
 			</button>
 		</div>
+	{/if}
 	{/if}
 </main>
