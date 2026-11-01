@@ -1,0 +1,151 @@
+query_id,type,query,tech_condition,rank,study_post_id,cosine_score,relevance
+Q01,EXACT,백엔드 스터디 찾아줘,NONE,1,1,0.8588,2
+Q01,EXACT,백엔드 스터디 찾아줘,NONE,2,28,0.7603,2
+Q01,EXACT,백엔드 스터디 찾아줘,NONE,3,6,0.7188,0
+Q01,EXACT,백엔드 스터디 찾아줘,NONE,4,19,0.7157,0
+Q01,EXACT,백엔드 스터디 찾아줘,NONE,5,5,0.7144,0
+Q01,EXACT,백엔드 스터디 찾아줘,NONE,6,9,0.7030,0
+Q01,EXACT,백엔드 스터디 찾아줘,NONE,7,4,0.6774,0
+Q01,EXACT,백엔드 스터디 찾아줘,NONE,8,3,0.6728,0
+Q01,EXACT,백엔드 스터디 찾아줘,NONE,9,7,0.6667,0
+Q01,EXACT,백엔드 스터디 찾아줘,NONE,10,15,0.6667,0
+Q02,EXACT,알고리즘 문제풀이 스터디 찾아줘,NONE,1,2,0.8076,2
+Q02,EXACT,알고리즘 문제풀이 스터디 찾아줘,NONE,2,4,0.7654,0
+Q02,EXACT,알고리즘 문제풀이 스터디 찾아줘,NONE,3,27,0.7635,2
+Q02,EXACT,알고리즘 문제풀이 스터디 찾아줘,NONE,4,1,0.7328,0
+Q02,EXACT,알고리즘 문제풀이 스터디 찾아줘,NONE,5,5,0.7088,0
+Q02,EXACT,알고리즘 문제풀이 스터디 찾아줘,NONE,6,6,0.6951,0
+Q02,EXACT,알고리즘 문제풀이 스터디 찾아줘,NONE,7,13,0.6885,0
+Q02,EXACT,알고리즘 문제풀이 스터디 찾아줘,NONE,8,19,0.6774,0
+Q02,EXACT,알고리즘 문제풀이 스터디 찾아줘,NONE,9,3,0.6681,0
+Q02,EXACT,알고리즘 문제풀이 스터디 찾아줘,NONE,10,9,0.6624,0
+Q03,EXACT,도커 공부하고 싶어,KNOWN,1,3,0.8391,2
+Q03,EXACT,도커 공부하고 싶어,KNOWN,2,17,0.7073,0
+Q03,EXACT,도커 공부하고 싶어,KNOWN,3,19,0.7056,0
+Q03,EXACT,도커 공부하고 싶어,KNOWN,4,1,0.6788,0
+Q03,EXACT,도커 공부하고 싶어,KNOWN,5,16,0.6691,0
+Q03,EXACT,도커 공부하고 싶어,KNOWN,6,20,0.6571,0
+Q03,EXACT,도커 공부하고 싶어,KNOWN,7,13,0.6530,0
+Q03,EXACT,도커 공부하고 싶어,KNOWN,8,6,0.6521,0
+Q03,EXACT,도커 공부하고 싶어,KNOWN,9,4,0.6399,0
+Q03,EXACT,도커 공부하고 싶어,KNOWN,10,26,0.6390,0
+Q04,EXACT,SQL 튜닝 공부하고 싶어,KNOWN,1,5,0.8875,2
+Q04,EXACT,SQL 튜닝 공부하고 싶어,KNOWN,2,9,0.6764,0
+Q04,EXACT,SQL 튜닝 공부하고 싶어,KNOWN,3,19,0.6649,0
+Q04,EXACT,SQL 튜닝 공부하고 싶어,KNOWN,4,1,0.6634,0
+Q04,EXACT,SQL 튜닝 공부하고 싶어,KNOWN,5,15,0.6554,0
+Q04,EXACT,SQL 튜닝 공부하고 싶어,KNOWN,6,13,0.6549,0
+Q04,EXACT,SQL 튜닝 공부하고 싶어,KNOWN,7,16,0.6390,0
+Q04,EXACT,SQL 튜닝 공부하고 싶어,KNOWN,8,27,0.6383,0
+Q04,EXACT,SQL 튜닝 공부하고 싶어,KNOWN,9,4,0.6351,0
+Q04,EXACT,SQL 튜닝 공부하고 싶어,KNOWN,10,11,0.6343,0
+Q05,BROAD,모바일 앱 개발 공부하고 싶어,NONE,1,8,0.7958,2
+Q05,BROAD,모바일 앱 개발 공부하고 싶어,NONE,2,23,0.7336,2
+Q05,BROAD,모바일 앱 개발 공부하고 싶어,NONE,3,21,0.7201,2
+Q05,BROAD,모바일 앱 개발 공부하고 싶어,NONE,4,25,0.7142,1
+Q05,BROAD,모바일 앱 개발 공부하고 싶어,NONE,5,1,0.6970,0
+Q05,BROAD,모바일 앱 개발 공부하고 싶어,NONE,6,24,0.6779,1
+Q05,BROAD,모바일 앱 개발 공부하고 싶어,NONE,7,22,0.6732,1
+Q05,BROAD,모바일 앱 개발 공부하고 싶어,NONE,8,6,0.6730,0
+Q05,BROAD,모바일 앱 개발 공부하고 싶어,NONE,9,29,0.6688,0
+Q05,BROAD,모바일 앱 개발 공부하고 싶어,NONE,10,26,0.6576,0
+Q06,CONTENT,Spring Boot 공부하고 싶어,KNOWN,1,1,0.8168,2
+Q06,CONTENT,Spring Boot 공부하고 싶어,KNOWN,2,28,0.6800,0
+Q06,CONTENT,Spring Boot 공부하고 싶어,KNOWN,3,19,0.6754,0
+Q06,CONTENT,Spring Boot 공부하고 싶어,KNOWN,4,3,0.6667,0
+Q06,CONTENT,Spring Boot 공부하고 싶어,KNOWN,5,6,0.6634,0
+Q06,CONTENT,Spring Boot 공부하고 싶어,KNOWN,6,8,0.6511,0
+Q06,CONTENT,Spring Boot 공부하고 싶어,KNOWN,7,7,0.6469,0
+Q06,CONTENT,Spring Boot 공부하고 싶어,KNOWN,8,17,0.6442,0
+Q06,CONTENT,Spring Boot 공부하고 싶어,KNOWN,9,23,0.6430,0
+Q06,CONTENT,Spring Boot 공부하고 싶어,KNOWN,10,16,0.6408,0
+Q07,CONTENT,React 프로젝트 하고 싶어,KNOWN,1,6,0.7778,2
+Q07,CONTENT,React 프로젝트 하고 싶어,KNOWN,2,8,0.7355,1
+Q07,CONTENT,React 프로젝트 하고 싶어,KNOWN,3,23,0.7120,0
+Q07,CONTENT,React 프로젝트 하고 싶어,KNOWN,4,28,0.7065,0
+Q07,CONTENT,React 프로젝트 하고 싶어,KNOWN,5,30,0.6790,0
+Q07,CONTENT,React 프로젝트 하고 싶어,KNOWN,6,1,0.6724,0
+Q07,CONTENT,React 프로젝트 하고 싶어,KNOWN,7,7,0.6559,0
+Q07,CONTENT,React 프로젝트 하고 싶어,KNOWN,8,9,0.6406,0
+Q07,CONTENT,React 프로젝트 하고 싶어,KNOWN,9,29,0.6291,0
+Q07,CONTENT,React 프로젝트 하고 싶어,KNOWN,10,10,0.6172,0
+Q08,CONTENT,Grafana 모니터링 배우고 싶어,KNOWN,1,20,0.8506,2
+Q08,CONTENT,Grafana 모니터링 배우고 싶어,KNOWN,2,19,0.6795,0
+Q08,CONTENT,Grafana 모니터링 배우고 싶어,KNOWN,3,1,0.6688,0
+Q08,CONTENT,Grafana 모니터링 배우고 싶어,KNOWN,4,3,0.6641,0
+Q08,CONTENT,Grafana 모니터링 배우고 싶어,KNOWN,5,15,0.6602,0
+Q08,CONTENT,Grafana 모니터링 배우고 싶어,KNOWN,6,17,0.6528,0
+Q08,CONTENT,Grafana 모니터링 배우고 싶어,KNOWN,7,5,0.6403,0
+Q08,CONTENT,Grafana 모니터링 배우고 싶어,KNOWN,8,6,0.6370,0
+Q08,CONTENT,Grafana 모니터링 배우고 싶어,KNOWN,9,4,0.6348,0
+Q08,CONTENT,Grafana 모니터링 배우고 싶어,KNOWN,10,16,0.6343,0
+Q09,CONTENT,GitHub Actions로 자동 배포 배우고 싶어,KNOWN,1,18,0.8469,2
+Q09,CONTENT,GitHub Actions로 자동 배포 배우고 싶어,KNOWN,2,17,0.6943,0
+Q09,CONTENT,GitHub Actions로 자동 배포 배우고 싶어,KNOWN,3,25,0.6811,0
+Q09,CONTENT,GitHub Actions로 자동 배포 배우고 싶어,KNOWN,4,19,0.6621,0
+Q09,CONTENT,GitHub Actions로 자동 배포 배우고 싶어,KNOWN,5,6,0.6609,0
+Q09,CONTENT,GitHub Actions로 자동 배포 배우고 싶어,KNOWN,6,1,0.6572,0
+Q09,CONTENT,GitHub Actions로 자동 배포 배우고 싶어,KNOWN,7,3,0.6562,0
+Q09,CONTENT,GitHub Actions로 자동 배포 배우고 싶어,KNOWN,8,20,0.6528,0
+Q09,CONTENT,GitHub Actions로 자동 배포 배우고 싶어,KNOWN,9,8,0.6488,0
+Q09,CONTENT,GitHub Actions로 자동 배포 배우고 싶어,KNOWN,10,30,0.6357,0
+Q10,CONTENT,EC2와 RDS 공부하고 싶어,KNOWN,1,16,0.8543,2
+Q10,CONTENT,EC2와 RDS 공부하고 싶어,KNOWN,2,19,0.7349,0
+Q10,CONTENT,EC2와 RDS 공부하고 싶어,KNOWN,3,5,0.7018,0
+Q10,CONTENT,EC2와 RDS 공부하고 싶어,KNOWN,4,3,0.7014,0
+Q10,CONTENT,EC2와 RDS 공부하고 싶어,KNOWN,5,1,0.6894,0
+Q10,CONTENT,EC2와 RDS 공부하고 싶어,KNOWN,6,26,0.6598,0
+Q10,CONTENT,EC2와 RDS 공부하고 싶어,KNOWN,7,4,0.6538,0
+Q10,CONTENT,EC2와 RDS 공부하고 싶어,KNOWN,8,17,0.6531,0
+Q10,CONTENT,EC2와 RDS 공부하고 싶어,KNOWN,9,20,0.6491,0
+Q10,CONTENT,EC2와 RDS 공부하고 싶어,KNOWN,10,13,0.6461,0
+Q11,SEMANTIC,서버 개발 프로젝트 하고 싶어,NONE,1,28,0.7657,2
+Q11,SEMANTIC,서버 개발 프로젝트 하고 싶어,NONE,2,23,0.7083,0
+Q11,SEMANTIC,서버 개발 프로젝트 하고 싶어,NONE,3,1,0.7028,1
+Q11,SEMANTIC,서버 개발 프로젝트 하고 싶어,NONE,4,6,0.6991,0
+Q11,SEMANTIC,서버 개발 프로젝트 하고 싶어,NONE,5,19,0.6816,0
+Q11,SEMANTIC,서버 개발 프로젝트 하고 싶어,NONE,6,8,0.6501,0
+Q11,SEMANTIC,서버 개발 프로젝트 하고 싶어,NONE,7,29,0.6468,0
+Q11,SEMANTIC,서버 개발 프로젝트 하고 싶어,NONE,8,4,0.6467,0
+Q11,SEMANTIC,서버 개발 프로젝트 하고 싶어,NONE,9,30,0.6404,0
+Q11,SEMANTIC,서버 개발 프로젝트 하고 싶어,NONE,10,16,0.6320,0
+Q12,SEMANTIC,클라우드 인프라 공부하고 싶어,NONE,1,16,0.7881,2
+Q12,SEMANTIC,클라우드 인프라 공부하고 싶어,NONE,2,19,0.7451,1
+Q12,SEMANTIC,클라우드 인프라 공부하고 싶어,NONE,3,3,0.7436,1
+Q12,SEMANTIC,클라우드 인프라 공부하고 싶어,NONE,4,17,0.7082,1
+Q12,SEMANTIC,클라우드 인프라 공부하고 싶어,NONE,5,1,0.6886,0
+Q12,SEMANTIC,클라우드 인프라 공부하고 싶어,NONE,6,20,0.6757,0
+Q12,SEMANTIC,클라우드 인프라 공부하고 싶어,NONE,7,5,0.6682,0
+Q12,SEMANTIC,클라우드 인프라 공부하고 싶어,NONE,8,18,0.6641,1
+Q12,SEMANTIC,클라우드 인프라 공부하고 싶어,NONE,9,4,0.6593,0
+Q12,SEMANTIC,클라우드 인프라 공부하고 싶어,NONE,10,26,0.6559,0
+Q13,SEMANTIC,코딩테스트 준비하고 싶어,NONE,1,27,0.8022,2
+Q13,SEMANTIC,코딩테스트 준비하고 싶어,NONE,2,2,0.7640,2
+Q13,SEMANTIC,코딩테스트 준비하고 싶어,NONE,3,4,0.7292,0
+Q13,SEMANTIC,코딩테스트 준비하고 싶어,NONE,4,26,0.7275,0
+Q13,SEMANTIC,코딩테스트 준비하고 싶어,NONE,5,1,0.6809,0
+Q13,SEMANTIC,코딩테스트 준비하고 싶어,NONE,6,19,0.6646,0
+Q13,SEMANTIC,코딩테스트 준비하고 싶어,NONE,7,30,0.6637,0
+Q13,SEMANTIC,코딩테스트 준비하고 싶어,NONE,8,6,0.6627,0
+Q13,SEMANTIC,코딩테스트 준비하고 싶어,NONE,9,28,0.6599,0
+Q13,SEMANTIC,코딩테스트 준비하고 싶어,NONE,10,3,0.6541,0
+Q14,SEMANTIC,머신러닝 기초부터 공부하고 싶어,NONE,1,12,0.8131,2
+Q14,SEMANTIC,머신러닝 기초부터 공부하고 싶어,NONE,2,13,0.7095,0
+Q14,SEMANTIC,머신러닝 기초부터 공부하고 싶어,NONE,3,11,0.6733,0
+Q14,SEMANTIC,머신러닝 기초부터 공부하고 싶어,NONE,4,1,0.6665,0
+Q14,SEMANTIC,머신러닝 기초부터 공부하고 싶어,NONE,5,26,0.6664,0
+Q14,SEMANTIC,머신러닝 기초부터 공부하고 싶어,NONE,6,14,0.6640,0
+Q14,SEMANTIC,머신러닝 기초부터 공부하고 싶어,NONE,7,5,0.6554,0
+Q14,SEMANTIC,머신러닝 기초부터 공부하고 싶어,NONE,8,2,0.6471,0
+Q14,SEMANTIC,머신러닝 기초부터 공부하고 싶어,NONE,9,19,0.6459,0
+Q14,SEMANTIC,머신러닝 기초부터 공부하고 싶어,NONE,10,15,0.6452,0
+Q15,NO_RESULT,Rust 스터디 찾아줘,KNOWN,1,1,0.7364,0
+Q15,NO_RESULT,Rust 스터디 찾아줘,KNOWN,2,19,0.6982,0
+Q15,NO_RESULT,Rust 스터디 찾아줘,KNOWN,3,6,0.6935,0
+Q15,NO_RESULT,Rust 스터디 찾아줘,KNOWN,4,3,0.6866,0
+Q15,NO_RESULT,Rust 스터디 찾아줘,KNOWN,5,5,0.6745,0
+Q15,NO_RESULT,Rust 스터디 찾아줘,KNOWN,6,4,0.6714,0
+Q15,NO_RESULT,Rust 스터디 찾아줘,KNOWN,7,13,0.6603,0
+Q15,NO_RESULT,Rust 스터디 찾아줘,KNOWN,8,2,0.6514,0
+Q15,NO_RESULT,Rust 스터디 찾아줘,KNOWN,9,7,0.6507,0
+Q15,NO_RESULT,Rust 스터디 찾아줘,KNOWN,10,9,0.6487,0
