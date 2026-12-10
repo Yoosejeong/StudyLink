@@ -15,6 +15,34 @@
 
 <br>
 
+## 화면 구성
+
+<details>
+<summary><strong>스터디 모집글 목록</strong></summary>
+<br>
+
+<img src="docs/images/study-list.png" alt="일반 검색 탭의 스터디 모집글 목록" width="900" />
+
+</details>
+
+<details>
+<summary><strong>AI 스터디 추천 검색</strong></summary>
+<br>
+
+<img src="docs/images/ai-recommendation-search.png" alt="AI 스터디 추천 검색창과 입력 예시" width="900" />
+
+</details>
+
+<details>
+<summary><strong>AI 스터디 추천 결과</strong></summary>
+<br>
+
+<img src="docs/images/ai-recommendation-results.png" alt="조건에 맞는 스터디와 추천 이유가 표시된 결과" width="900" />
+
+</details>
+
+<br>
+
 ## 아키텍처
 
 <img src="docs/images/architecture.png" alt="StudyLink 아키텍처" width="640" />
