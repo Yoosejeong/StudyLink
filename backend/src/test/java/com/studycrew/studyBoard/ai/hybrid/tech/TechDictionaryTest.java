@@ -52,6 +52,15 @@ class TechDictionaryTest {
     }
 
     @Test
+    void 상위_기술은_이어서_따라간다() {
+        assertThat(dictionary.withBroader(List.of("SPRING_BOOT"))).containsExactlyInAnyOrder("SPRING_BOOT", "SPRING", "JAVA");
+        assertThat(dictionary.withBroader(List.of("MYSQL"))).containsExactlyInAnyOrder("MYSQL", "SQL");
+        // 관련 기술(related)은 상위 기술로 따라가지 않는다
+        assertThat(dictionary.withBroader(List.of("KUBERNETES"))).containsExactly("KUBERNETES");
+        assertThat(dictionary.withBroader(List.of("REACT_NATIVE"))).containsExactly("REACT_NATIVE");
+    }
+
+    @Test
     void 한글_조사가_붙어도_인식한다() {
         assertThat(ids("React로 만든다")).containsExactly("REACT");
         assertThat(ids("Java를 배운다")).containsExactly("JAVA");

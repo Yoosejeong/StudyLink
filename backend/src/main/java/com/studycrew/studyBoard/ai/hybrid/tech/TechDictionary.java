@@ -1,9 +1,13 @@
 package com.studycrew.studyBoard.ai.hybrid.tech;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Comparator;
+import java.util.Deque;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -33,14 +37,14 @@ public final class TechDictionary {
             TechTerm.of("GO", List.of("golang", "go언어")),
             TechTerm.of("CPP", List.of("c++", "cpp")),
             TechTerm.of("CSHARP", List.of("c#")),
-            TechTerm.of("SPRING", List.of("spring", "스프링"), Set.of("SPRING_BOOT", "JAVA")),
-            TechTerm.of("SPRING_BOOT", List.of("spring boot", "스프링 부트"), Set.of("SPRING", "JAVA")),
-            TechTerm.of("JPA", List.of("jpa")),
-            TechTerm.of("DJANGO", List.of("django", "장고"), Set.of("PYTHON")),
-            TechTerm.of("NODE_JS", List.of("node.js", "nodejs"), Set.of("JAVASCRIPT")),
+            TechTerm.of("SPRING", List.of("spring", "스프링"), Set.of("SPRING_BOOT", "JAVA")).withBroader("JAVA"),
+            TechTerm.of("SPRING_BOOT", List.of("spring boot", "스프링 부트"), Set.of("SPRING", "JAVA")).withBroader("SPRING"),
+            TechTerm.of("JPA", List.of("jpa")).withBroader("JAVA"),
+            TechTerm.of("DJANGO", List.of("django", "장고"), Set.of("PYTHON")).withBroader("PYTHON"),
+            TechTerm.of("NODE_JS", List.of("node.js", "nodejs"), Set.of("JAVASCRIPT")).withBroader("JAVASCRIPT"),
             TechTerm.of("REACT", List.of("react", "리액트"), Set.of("REACT_NATIVE", "NEXT_JS")),
             TechTerm.of("REACT_NATIVE", List.of("react native", "리액트 네이티브"), Set.of("REACT")),
-            TechTerm.of("NEXT_JS", List.of("next.js", "nextjs"), Set.of("REACT")),
+            TechTerm.of("NEXT_JS", List.of("next.js", "nextjs"), Set.of("REACT")).withBroader("REACT"),
             TechTerm.of("VUE", List.of("vue", "vue.js")),
             TechTerm.of("SVELTE", List.of("svelte", "sveltekit")),
             TechTerm.of("FLUTTER", List.of("flutter", "플러터")),
@@ -49,19 +53,19 @@ public final class TechDictionary {
             TechTerm.of("DOCKER", List.of("docker", "도커"), Set.of("KUBERNETES")),
             TechTerm.of("KUBERNETES", List.of("kubernetes", "k8s", "쿠버네티스"), Set.of("DOCKER")),
             TechTerm.of("AWS", List.of("aws"), Set.of("EC2", "RDS")),
-            TechTerm.of("EC2", List.of("ec2"), Set.of("AWS")),
-            TechTerm.of("RDS", List.of("rds"), Set.of("AWS")),
+            TechTerm.of("EC2", List.of("ec2"), Set.of("AWS")).withBroader("AWS"),
+            TechTerm.of("RDS", List.of("rds"), Set.of("AWS")).withBroader("AWS"),
             TechTerm.of("SQL", List.of("sql"), Set.of("MYSQL", "POSTGRESQL")),
-            TechTerm.of("MYSQL", List.of("mysql"), Set.of("SQL")),
-            TechTerm.of("POSTGRESQL", List.of("postgresql", "postgres"), Set.of("SQL")),
+            TechTerm.of("MYSQL", List.of("mysql"), Set.of("SQL")).withBroader("SQL"),
+            TechTerm.of("POSTGRESQL", List.of("postgresql", "postgres"), Set.of("SQL")).withBroader("SQL"),
             TechTerm.of("REDIS", List.of("redis")),
             TechTerm.of("LINUX", List.of("linux", "리눅스")),
             TechTerm.of("GITHUB_ACTIONS", List.of("github actions")),
             TechTerm.of("PROMETHEUS", List.of("prometheus", "프로메테우스")),
             TechTerm.of("GRAFANA", List.of("grafana", "그라파나")),
-            TechTerm.of("PANDAS", List.of("pandas")),
-            TechTerm.of("NUMPY", List.of("numpy")),
-            TechTerm.of("PYTORCH", List.of("pytorch", "파이토치")),
+            TechTerm.of("PANDAS", List.of("pandas")).withBroader("PYTHON"),
+            TechTerm.of("NUMPY", List.of("numpy")).withBroader("PYTHON"),
+            TechTerm.of("PYTORCH", List.of("pytorch", "파이토치")).withBroader("PYTHON"),
             TechTerm.of("TENSORFLOW", List.of("tensorflow", "텐서플로")),
             TechTerm.of("UNITY", List.of("unity", "유니티"))
     ));
@@ -78,6 +82,19 @@ public final class TechDictionary {
 
     public Optional<TechTerm> term(String id) {
         return Optional.ofNullable(terms.get(id));
+    }
+
+    /** 기술 ID와 그 상위 기술 전체 (Spring Boot → Spring → Java처럼 이어서 따라간다) */
+    public Set<String> withBroader(Collection<String> techIds) {
+        Set<String> result = new LinkedHashSet<>();
+        Deque<String> pending = new ArrayDeque<>(techIds);
+        while (!pending.isEmpty()) {
+            String id = pending.pop();
+            if (result.add(id)) {
+                term(id).ifPresent(term -> pending.addAll(term.broader()));
+            }
+        }
+        return result;
     }
 
     /** 텍스트에 등장한 기술 언급 (등장 순서, 겹치면 긴 표기 우선) */

@@ -37,6 +37,29 @@ class TechConditionMatcherTest {
     }
 
     @Test
+    void 상위_기술은_한_방향으로만_필수_조건을_충족한다() {
+        // 평가 v2에서 "자바 백엔드" 질문이 Spring 글을, "SQL 튜닝" 질문이 MySQL 글을 놓치던 문제
+        TechCondition java = TechQueryParser.parse("자바 백엔드 스터디");
+        assertThat(TechConditionMatcher.matches(java, "Spring Boot 핵심 개념을 학습합니다")).isTrue();   // Spring Boot → Spring → Java
+        assertThat(TechConditionMatcher.matches(java, "JPA 연관관계 매핑 실습")).isTrue();
+        assertThat(TechConditionMatcher.matches(java, "Kotlin 서버 개발")).isFalse();                  // 관련 기술은 여전히 불충족
+
+        TechCondition sql = TechQueryParser.parse("SQL 튜닝");
+        assertThat(TechConditionMatcher.matches(sql, "MySQL 실행계획 읽기")).isTrue();
+
+        // 반대 방향은 충족하지 않는다
+        assertThat(TechConditionMatcher.matches(TechQueryParser.parse("MySQL 스터디"), "SQL 튜닝 스터디")).isFalse();
+        assertThat(TechConditionMatcher.matches(TechQueryParser.parse("Spring 스터디"), "자바 기초 문법")).isFalse();
+    }
+
+    @Test
+    void 상위_기술이_있어도_다른_기술_조건은_통과하지_않는다() {
+        // 결과 없음 판단 유지: Python 생태계 글이 Django 조건을, Spring 글이 Kotlin 조건을 통과하면 안 된다
+        assertThat(TechConditionMatcher.matches(TechQueryParser.parse("Django 스터디"), "Pandas 데이터 전처리")).isFalse();
+        assertThat(TechConditionMatcher.matches(TechQueryParser.parse("Kotlin 스터디"), "Spring Boot 입문")).isFalse();
+    }
+
+    @Test
     void AND는_모든_기술이_있어야_통과한다() {
         TechCondition and = TechQueryParser.parse("React와 TypeScript 프로젝트");
 
