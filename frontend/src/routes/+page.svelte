@@ -4,26 +4,65 @@
 	import { goto, afterNavigate } from '$app/navigation';
 	import { Search } from 'lucide-svelte';
 
-	type CategoryCode =
-		| 'BACKEND'
-		| 'FRONTEND'
-		| 'MOBILE'
-		| 'DATA_AI'
-		| 'CLOUD_DEVOPS'
-		| 'ALGORITHM_CS'
-		| 'GAME'
-		| 'CERT';
+	import { CAT_LABEL, type CategoryCode } from '$lib/constants/category';
+	import { AI_SEARCH_ENABLED, AI_SEARCH_STATE_KEY } from '$lib/api/aiSearch';
+	import AiSearchPanel from '$lib/components/AiSearchPanel.svelte';
 
-	const CAT_LABEL: Record<CategoryCode, string> = {
-		BACKEND: '백엔드',
-		FRONTEND: '프론트엔드',
-		MOBILE: '모바일',
-		DATA_AI: '데이터·AI',
-		CLOUD_DEVOPS: '클라우드·DevOps',
-		ALGORITHM_CS: '알고리즘·CS',
-		GAME: '게임·그래픽',
-		CERT: '자격증'
-	};
+	// 검색 모드 (AI 모드는 local/dev 빌드에서만 노출)
+	let searchMode: 'general' | 'ai' = 'general';
+	let aiAvailable = AI_SEARCH_ENABLED;
+
+	// 문서를 새로고침으로 로드한 경우에만 저장된 목록·AI 상태를 폐기한다.
+	// performance navigation 기록은 앱 안에서 이동해도 '처음 로드 방식'을 계속 가리키므로,
+	// 컴포넌트가 다시 만들어질 때마다 지우지 않도록 문서 로드당 1회만 처리한다.
+	const RELOAD_HANDLED_FLAG = '__studyListReloadHandled';
+	if (typeof window !== 'undefined' && !(window as any)[RELOAD_HANDLED_FLAG]) {
+		(window as any)[RELOAD_HANDLED_FLAG] = true;
+		const nav = performance.getEntriesByType('navigation')[0] as
+			| PerformanceNavigationTiming
+			| undefined;
+		if (nav?.type === 'reload') {
+			sessionStorage.removeItem('study-list-state');
+			sessionStorage.removeItem('study-list-scroll-y');
+			sessionStorage.removeItem(AI_SEARCH_STATE_KEY);
+		}
+	}
+
+	// 이 히스토리 엔트리의 고유 번호 (뒤로가기로 같은 엔트리에 돌아왔는지 판별)
+	function currentHistoryIndex(): number | null {
+		if (typeof window === 'undefined') return null;
+		return history.state?.['sveltekit:history'] ?? null;
+	}
+
+	// AI 검색 결과를 보다가 상세로 갔다가 뒤로 돌아온 경우에만 AI 모드로 시작
+	let aiRestored = false;
+	if (typeof window !== 'undefined') {
+		try {
+			const raw = sessionStorage.getItem(AI_SEARCH_STATE_KEY);
+			if (raw) {
+				const saved = JSON.parse(raw);
+				if (aiAvailable && saved?.historyIndex != null && saved.historyIndex === currentHistoryIndex()) {
+					searchMode = 'ai';
+					aiRestored = true;
+				} else {
+					sessionStorage.removeItem(AI_SEARCH_STATE_KEY);
+				}
+			}
+		} catch {
+			sessionStorage.removeItem(AI_SEARCH_STATE_KEY);
+		}
+	}
+
+	function switchToGeneral() {
+		searchMode = 'general';
+	}
+
+	function onAiNotEnabled() {
+		// 서버에 AI 엔드포인트가 없는 환경(404): 토글을 숨기고 일반 검색으로 복귀
+		aiAvailable = false;
+		searchMode = 'general';
+		alert('현재 환경에서는 AI 검색을 사용할 수 없어요. 일반 검색을 이용해 주세요.');
+	}
 
 	interface Study {
 		studyPostId: number;
@@ -49,19 +88,6 @@
 	let pendingRestoreScrollY: number | null = null;
 	const LIST_SCROLL_STORAGE_KEY = 'study-list-scroll-y';
 	const LIST_STATE_STORAGE_KEY = 'study-list-state';
-
-	const isPageReload = (() => {
-		if (typeof window === 'undefined') return false;
-		const nav = performance.getEntriesByType('navigation')[0] as
-			| PerformanceNavigationTiming
-			| undefined;
-		return nav?.type === 'reload';
-	})();
-
-	if (typeof window !== 'undefined' && isPageReload) {
-		sessionStorage.removeItem(LIST_STATE_STORAGE_KEY);
-		sessionStorage.removeItem(LIST_SCROLL_STORAGE_KEY);
-	}
 
 	export const snapshot = {
 		capture: () => ({
@@ -95,6 +121,7 @@
 		keyword: string;
 		activeKeyword: string;
 		scrollY: number;
+		historyIndex?: number | null;
 	};
 
 	function saveListState() {
@@ -107,7 +134,8 @@
 			currentStatus,
 			keyword,
 			activeKeyword,
-			scrollY: window.scrollY
+			scrollY: window.scrollY,
+			historyIndex: currentHistoryIndex()
 		};
 		sessionStorage.setItem(LIST_STATE_STORAGE_KEY, JSON.stringify(value));
 	}
@@ -194,14 +222,39 @@
 		}
 	}
 
-	onMount(() => {
-		if (studies.length === 0) {
-			// 뒤로가기 복원 대기 상태면 초기 API 호출을 건너뛴다.
-			// (afterNavigate(popstate)에서 sessionStorage 상태를 복원)
-			if (typeof window !== 'undefined' && sessionStorage.getItem(LIST_STATE_STORAGE_KEY)) {
-				return;
-			}
+	function scrollToSaved() {
+		const y = pendingRestoreScrollY;
+		if (y === null || typeof window === 'undefined') return;
+		pendingRestoreScrollY = null;
+		requestAnimationFrame(() => {
+			requestAnimationFrame(() => {
+				window.scrollTo({ top: y, left: 0, behavior: 'auto' });
+			});
+		});
+	}
 
+	onMount(() => {
+		// AI 결과가 복원되는 경우 일반 목록은 불러오지 않는다.
+		if (aiRestored) return;
+
+		// 뒤로가기로 돌아온 경우: afterNavigate 타이밍에 의존하지 않고 마운트 시점에 직접 복원
+		if (typeof window !== 'undefined') {
+			const raw = sessionStorage.getItem(LIST_STATE_STORAGE_KEY);
+			if (raw) {
+				let savedIndex: number | null | undefined;
+				try {
+					savedIndex = (JSON.parse(raw) as ListState).historyIndex;
+				} catch {}
+				if (savedIndex != null && savedIndex === currentHistoryIndex() && restoreListState()) {
+					scrollToSaved();
+					return;
+				}
+				// 같은 엔트리가 아니면(로고 클릭 등) 저장분 폐기 후 새로 로드
+				sessionStorage.removeItem(LIST_STATE_STORAGE_KEY);
+			}
+		}
+
+		if (studies.length === 0) {
 			const statusParam = $page.url.searchParams.get('status');
 			const kwParam = $page.url.searchParams.get('rawKeyword') ?? '';
 			currentStatus = statusParam;
@@ -304,6 +357,32 @@
 </script>
 
 <main class="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+	{#if aiAvailable}
+		<div class="mb-4 inline-flex rounded-lg bg-gray-100 p-1 text-sm" role="tablist" aria-label="검색 모드">
+			<button
+				type="button"
+				role="tab"
+				aria-selected={searchMode === 'general'}
+				on:click={() => (searchMode = 'general')}
+				class="rounded-md px-4 py-1.5 font-medium transition {searchMode === 'general'
+					? 'bg-white text-[#252A32] shadow-sm'
+					: 'text-gray-500 hover:text-[#252A32]'}">일반 검색</button
+			>
+			<button
+				type="button"
+				role="tab"
+				aria-selected={searchMode === 'ai'}
+				on:click={() => (searchMode = 'ai')}
+				class="rounded-md px-4 py-1.5 font-medium transition {searchMode === 'ai'
+					? 'bg-white text-[#252A32] shadow-sm'
+					: 'text-gray-500 hover:text-[#252A32]'}">AI 스터디 추천</button
+			>
+		</div>
+	{/if}
+
+	{#if searchMode === 'ai' && aiAvailable}
+		<AiSearchPanel onSwitchToGeneral={switchToGeneral} onNotEnabled={onAiNotEnabled} />
+	{:else}
 	<!-- 검색 바 -->
 	<div
 		class="flex w-full items-center gap-3 rounded-[10px] border border-[#E2E5E9] bg-white px-4 py-3 sm:px-5"
@@ -428,5 +507,6 @@
 				더보기
 			</button>
 		</div>
+	{/if}
 	{/if}
 </main>

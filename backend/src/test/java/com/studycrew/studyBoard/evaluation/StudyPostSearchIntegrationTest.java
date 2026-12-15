@@ -1,14 +1,18 @@
 package com.studycrew.studyBoard.evaluation;
 
+import com.studycrew.studyBoard.ai.AiSearchSession;
 import com.studycrew.studyBoard.ai.StudySearchTool;
 import com.studycrew.studyBoard.ai.StudySearchTool.StudySummary;
 import com.studycrew.studyBoard.dto.StudyPostDTO.StudyPostResponseDTO.GetStudyPostListResponse;
 import com.studycrew.studyBoard.dto.StudyPostDTO.StudyPostResponseDTO.StudyPostCursorResponse;
 import com.studycrew.studyBoard.enums.StudyStatus;
+import com.studycrew.studyBoard.repository.StudyPostRepository;
 import com.studycrew.studyBoard.service.studyPost.StudyPostQueryService;
+import com.studycrew.studyBoard.support.FulltextIndexTestSupport;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
+import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -49,10 +53,11 @@ class StudyPostSearchIntegrationTest {
     @Autowired JdbcTemplate jdbcTemplate;
     @Autowired StudyPostQueryService studyPostQueryService;
     @Autowired StudySearchTool studySearchTool;
+    @Autowired StudyPostRepository studyPostRepository;
 
     @BeforeAll
     void setUp() {
-        jdbcTemplate.execute("ALTER TABLE study_posts ADD FULLTEXT INDEX ft_study_posts_title_content (title, content) WITH PARSER ngram");
+        FulltextIndexTestSupport.createTitleContentIndex(jdbcTemplate);
 
         jdbcTemplate.update("""
                 INSERT INTO users (id, email, password, username, nickname, role, profile_key, created_at, updated_at)
@@ -105,14 +110,36 @@ class StudyPostSearchIntegrationTest {
     }
 
     @Test
-    void AI_Tool은_일반_검색과_같은_Service_결과를_사용한다() {
-        StudySearchTool.SearchResult toolResult = studySearchTool.searchStudies("React");
+    void 관련도순_검색은_키워드가_더_많이_맞는_글을_먼저_반환한다() {
+        // 최신순 API는 6 → 3 → 2 이지만, "React"와 "프로젝트"가 모두 있는 3번이 관련도 1위
+        List<Long> ids = studyPostRepository.findFulltextIdsByRelevance("React 프로젝트", StudyStatus.RECRUITING, 10);
 
+        assertThat(ids.get(0)).isEqualTo(REACT_IN_CONTENT);
+        assertThat(ids).containsExactlyInAnyOrder(REACT_IN_CONTENT, REACT_IN_TITLE, REACT_NATIVE_CONTENT);
+    }
+
+    @Test
+    void 관련도순_검색도_삭제글은_제외하고_상태_조건과_개수_제한을_따른다() {
+        assertThat(studyPostRepository.findFulltextIdsByRelevance("React", null, 10))
+                .contains(REACT_CLOSED).doesNotContain(REACT_DELETED);
+        assertThat(studyPostRepository.findFulltextIdsByRelevance("React", StudyStatus.RECRUITING, 10))
+                .doesNotContain(REACT_CLOSED, REACT_DELETED);
+        assertThat(studyPostRepository.findFulltextIdsByRelevance("React", null, 2)).hasSize(2);
+        assertThat(studyPostRepository.findFulltextIdsByRelevance("+++", null, 10)).isEmpty();
+        assertThat(studyPostRepository.findFulltextIdsByRelevance(" ", null, 10)).isEmpty();
+    }
+
+    @Test
+    void AI_Tool은_Vector가_꺼진_환경에서_FULLTEXT와_기술_조건으로_검색한다() {
+        AiSearchSession session = new AiSearchSession("React 스터디 찾아줘");
+        StudySearchTool.SearchResult toolResult =
+                studySearchTool.searchStudies("React", new ToolContext(session.toolContext()));
+
+        // 일반 검색 API(최신순)와 달리 React Native만 다루는 글은 React 조건을 충족하지 않아 제외
         assertThat(toolResult.status()).isEqualTo("OK");
         assertThat(toolResult.studies()).extracting(StudySummary::studyPostId)
-                .containsExactlyElementsOf(searchIds("React", 5));
-        assertThat(toolResult.studies()).extracting(StudySummary::studyPostId)
-                .containsExactly(REACT_NATIVE_CONTENT, REACT_IN_CONTENT, REACT_IN_TITLE);
+                .containsExactlyInAnyOrder(REACT_IN_CONTENT, REACT_IN_TITLE);
+        assertThat(session.candidates()).containsOnlyKeys(REACT_IN_CONTENT, REACT_IN_TITLE);
     }
 
     @Test
@@ -163,8 +190,8 @@ class StudyPostSearchIntegrationTest {
         mockMvc.perform(get("/api/study-posts").param("rawKeyword", "React").param("size", "51"))
                 .andExpect(status().isBadRequest());
 
-        assertThat(studySearchTool.searchStudies("R").status()).isEqualTo("INVALID_KEYWORD");
-        assertThat(studySearchTool.searchStudies("+++").status()).isEqualTo("INVALID_KEYWORD");
+        assertThat(studySearchTool.searchStudies("R", null).status()).isEqualTo("INVALID_KEYWORD");
+        assertThat(studySearchTool.searchStudies("+++", null).status()).isEqualTo("INVALID_KEYWORD");
     }
 
     private List<Long> searchIds(String keyword, int size) {

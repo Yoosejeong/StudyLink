@@ -39,10 +39,14 @@ public class GeminiEmbedder {
                 .dimensions(props.dimensions())
                 .build();
         List<float[]> vectors;
+        long start = System.currentTimeMillis();
         try {
             vectors = embeddingModel.call(new EmbeddingRequest(texts, options)).getResults().stream()
                     .map(Embedding::getOutput)
                     .toList();
+            // 입력 텍스트는 기록하지 않고 호출 여부와 규모만 남긴다
+            log.info("Gemini 임베딩 호출: taskType={}, inputs={}, elapsedMs={}",
+                    taskType, texts.size(), System.currentTimeMillis() - start);
         } catch (RuntimeException e) {
             log.error("Gemini 임베딩 실패: taskType={}, inputs={}, cause={}", taskType, texts.size(), e.toString());
             throw new VectorSearchException("Gemini 임베딩 호출에 실패했습니다.", e);

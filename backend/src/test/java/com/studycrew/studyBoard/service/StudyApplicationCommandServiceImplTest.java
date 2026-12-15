@@ -408,66 +408,73 @@ class StudyApplicationCommandServiceImplTest {
                 .build();
         studyApplicationRepository.save(st);
 
-        // given
-        int threadCount = 2; // 동시 실행 스레드 수
-        ExecutorService executorService = Executors.newFixedThreadPool(threadCount);
+        // 트랜잭션 없이 커밋한 데이터라 롤백되지 않는다. 같은 실행의 다른 테스트가 같은 이메일로 가입할 수 있도록 직접 지운다
+        try {
+            // given
+            int threadCount = 2; // 동시 실행 스레드 수
+            ExecutorService executorService = Executors.newFixedThreadPool(threadCount);
 
-        // 출발 신호용 래치
-        CountDownLatch startLatch = new CountDownLatch(1);
-        // 종료 대기용 래치
-        CountDownLatch doneLatch = new CountDownLatch(threadCount); // 스레드 2개가 모두 끝날 때까지 대기
+            // 출발 신호용 래치
+            CountDownLatch startLatch = new CountDownLatch(1);
+            // 종료 대기용 래치
+            CountDownLatch doneLatch = new CountDownLatch(threadCount); // 스레드 2개가 모두 끝날 때까지 대기
 
-        AtomicInteger successCount = new AtomicInteger(0); // 성공 카운트
-        AtomicInteger conflictCount = new AtomicInteger(0); // 충돌(예외) 카운트
+            AtomicInteger successCount = new AtomicInteger(0); // 성공 카운트
+            AtomicInteger conflictCount = new AtomicInteger(0); // 충돌(예외) 카운트
 
-        // when
-        // 스레드 1: 작성자가 '승인' 시도
-        executorService.submit(() -> {
-            try {
-                startLatch.await();
-                studyApplicationCommandService.approveStudyApplication(st.getId(), user);
-                successCount.incrementAndGet(); // 성공
-            } catch (ObjectOptimisticLockingFailureException e) {
-                conflictCount.incrementAndGet(); // 충돌
-            } catch (Exception e) {
-                e.printStackTrace(); // 기타 예외
-            } finally {
-                doneLatch.countDown();
-            }
-        });
+            // when
+            // 스레드 1: 작성자가 '승인' 시도
+            executorService.submit(() -> {
+                try {
+                    startLatch.await();
+                    studyApplicationCommandService.approveStudyApplication(st.getId(), user);
+                    successCount.incrementAndGet(); // 성공
+                } catch (ObjectOptimisticLockingFailureException e) {
+                    conflictCount.incrementAndGet(); // 충돌
+                } catch (Exception e) {
+                    e.printStackTrace(); // 기타 예외
+                } finally {
+                    doneLatch.countDown();
+                }
+            });
 
-        // 스레드 2: 지원자가 '취소' 시도
-        executorService.submit(() -> {
-            try {
-                startLatch.await();
-                studyApplicationCommandService.cancelApplication(st.getId(), user2);
-                successCount.incrementAndGet(); // 성공
-            } catch (ObjectOptimisticLockingFailureException e) {
-                conflictCount.incrementAndGet(); // 충돌
-            } catch (Exception e) {
-                e.printStackTrace(); // 기타 예외
-            } finally {
-                doneLatch.countDown();
-            }
-        });
+            // 스레드 2: 지원자가 '취소' 시도
+            executorService.submit(() -> {
+                try {
+                    startLatch.await();
+                    studyApplicationCommandService.cancelApplication(st.getId(), user2);
+                    successCount.incrementAndGet(); // 성공
+                } catch (ObjectOptimisticLockingFailureException e) {
+                    conflictCount.incrementAndGet(); // 충돌
+                } catch (Exception e) {
+                    e.printStackTrace(); // 기타 예외
+                } finally {
+                    doneLatch.countDown();
+                }
+            });
 
-        startLatch.countDown();
+            startLatch.countDown();
 
-        doneLatch.await();
+            doneLatch.await();
 
-        executorService.shutdown();
+            executorService.shutdown();
 
-        // then
-        // 둘 중 하나는 성공하고, 하나는 반드시 충돌해야 함
-        assertThat(successCount.get()).isEqualTo(1);
-        assertThat(conflictCount.get()).isEqualTo(1);
+            // then
+            // 둘 중 하나는 성공하고, 하나는 반드시 충돌해야 함
+            assertThat(successCount.get()).isEqualTo(1);
+            assertThat(conflictCount.get()).isEqualTo(1);
 
-        // 최종 DB 상태 확인
-        StudyApplication finalApplication = studyApplicationRepository.findById(st.getId()).get();
-        // 성공한 작업의 상태(ACCEPTED 또는 CANCELED)로 변경되었는지 확인
-        assertThat(finalApplication.getApplicationStatus()).isIn(ApplicationStatus.ACCEPTED, ApplicationStatus.CANCELED);
-        // 버전이 1 증가했는지 확인 (초기 버전 0 -> 1)
-        assertThat(finalApplication.getVersion()).isEqualTo(1);
+            // 최종 DB 상태 확인
+            StudyApplication finalApplication = studyApplicationRepository.findById(st.getId()).get();
+            // 성공한 작업의 상태(ACCEPTED 또는 CANCELED)로 변경되었는지 확인
+            assertThat(finalApplication.getApplicationStatus()).isIn(ApplicationStatus.ACCEPTED, ApplicationStatus.CANCELED);
+            // 버전이 1 증가했는지 확인 (초기 버전 0 -> 1)
+            assertThat(finalApplication.getVersion()).isEqualTo(1);
+        } finally {
+            studyApplicationRepository.deleteById(st.getId());
+            studyPostRepository.deleteById(studyPost.getId());
+            userRepository.deleteAllById(List.of(user.getId(), user2.getId()));
+        }
     }
 
     private static User getUser() {

@@ -113,15 +113,16 @@ erDiagram
 ## 트러블 슈팅
 
 <details>
-<summary><strong>검색 품질 개선: LIKE → FULLTEXT → Vector → Hybrid (제목 검색 대비 Recall@5 0.393 → 0.938)</strong></summary>
+<summary><strong>검색 품질 개선: LIKE → FULLTEXT → Vector + 기술 조건 (제목 검색 대비 Recall@5 0.393 → 0.926, nDCG@5 0.417 → 0.970)</strong></summary>
 <br>
 
 - **문제:** 제목 LIKE 검색이라 본문에만 있는 키워드를 찾지 못하고, "서버 개발"처럼 표현이 다른 질문은 "백엔드" 모집글을 찾지 못함
 - **해결**
   - 제목+본문 FULLTEXT(ngram) 인덱스로 변경. 불용어 목록 때문에 `Java` 검색이 누락되는 문제를 발견해 불용어 없이 재생성
   - Gemini Embedding + Qdrant로 의미 기반 Vector 검색 추가
-  - 두 결과를 RRF로 결합하고, "Rust"처럼 질문에 기술 조건이 있으면 해당 기술이 없는 글은 제외해 **결과 없음**도 판단
-- **결과** (모집글 30건, 라벨링한 질문 15개, 상위 5개 기준)
+  - "Rust"처럼 질문에 기술 조건이 있으면 해당 기술이 없는 글은 제외해 **결과 없음**도 판단. 상위 기술은 한 방향으로만 인정 (Spring 글 → Java 조건 충족, 반대는 불충족)
+  - 처음에는 FULLTEXT와 Vector를 RRF로 섞은 Hybrid를 최종 방식으로 정했으나, 분리 평가에서 결합의 이득이 확인되지 않아 **순위는 Vector + 기술 조건으로 정하고 FULLTEXT는 Gemini 장애 시 대체 경로로 변경**
+- **결과 1: 방식별 비교** (모집글 30건, 라벨링한 질문 15개, 상위 5개 기준)
 
   | 방식 | Recall@5 | nDCG@5 | 의미 검색 Recall | 결과 없음 판단 | 응답 시간 p50 |
   |---|---|---|---|---|---|
@@ -129,11 +130,25 @@ erDiagram
   | FULLTEXT 제목+본문 | 0.750 | 0.759 | 0.375 | ✅ | 1.7ms |
   | Vector | 0.962 | 0.982 | 0.950 | ❌ | 499ms |
   | Hybrid (RRF) | 0.974 | 0.953 | 0.950 | ❌ | 423ms |
-  | **Hybrid + 기술 조건** | 0.938 | 0.941 | 0.950 | ✅ | 423ms |
+  | Hybrid + 기술 조건 | 0.938 | 0.941 | 0.950 | ✅ | 423ms |
+  | **Vector + 기술 조건 (최종)** | 0.926 | **0.970** | 0.950 | ✅ | 499ms |
 
-  - 최종 방식은 Recall이 조금 낮아지는 대신, 관련 글이 없을 때 무관한 글을 추천하지 않도록 선택
-  - Vector와 Hybrid의 응답 시간은 대부분 Gemini Embedding 호출 시간
-- **자세히:** [평가 결과](backend/evaluation-results/final-2026-10-31/README.md), PR #65, #68
+  - 기술 조건이 결과 없음을 지키는 대신 Recall이 조금 낮아짐 (React 질문에서 React Native 글을 제외)
+  - Vector 계열의 응답 시간은 대부분 Gemini Embedding 호출 시간. Vector + 기술 조건은 Vector와 같은 경로라 Vector 측정값으로 표기
+- **결과 2: FULLTEXT 결합 효과 검증** (평가 전용 DB, 모집글 88건, 질문 47개, 같은 후보로 채점)
+
+  | 방식 | Recall@5 | nDCG@5 | 결과 없음 판단 (6개) |
+  |---|---|---|---|
+  | Vector | 0.848 | 0.947 | 0/6 |
+  | Hybrid (RRF) | 0.848 | 0.924 | 0/6 |
+  | Hybrid + 기술 조건 | 0.843 | 0.930 | 6/6 |
+  | **Vector + 기술 조건 (최종)** | **0.853** | **0.955** | 6/6 |
+
+  - 결과 없음 판단은 기술 조건이 만들고, 기술 조건을 붙인 상태에서는 FULLTEXT를 섞어도 Recall·nDCG 모두 오르지 않음. 필터 없이도 Recall은 같고 nDCG는 0.024 낮아짐 (15문항 평가와 같은 경향)
+  - 관련도는 글자가 아니라 하고 싶은 일이 비슷한지로 라벨링. 질문한 것 자체를 배우는 글만 정답이나 부분 정답으로 인정 (예: SQL 튜닝 질문에 SQLD, 쿠버네티스 질문에 도커 입문은 정답 아님)
+  - 키워드만 겹치는 글이 올라오는 노이즈를 확인: "DB 성능" 질문에 "웹 성능 최적화", "백엔드 스터디" 질문에 스터디가 아닌 "백엔드 커피챗 모임"이 1위
+  - 모집글 88건 중 58건은 평가를 위해 실제 모집글 형식으로 작성한 데이터. 규모가 작아 실제 사용자 질문이 쌓이면 다시 검증 필요
+- **자세히:** [15문항 평가](backend/evaluation-results/final-2026-10-31/README.md), [47문항 분리 평가](backend/evaluation-results/expanded-2026-12-14/README.md), PR #65, #68
 
 </details>
 
@@ -143,7 +158,7 @@ erDiagram
 
 - **문제:** Gemini가 느리거나 실패하면 요청 스레드가 오래 묶이고, 무료 쿼터를 넘기면 서비스 전체가 막힘
 - **해결**
-  - Gemini 호출마다 타임아웃(Chat 6초, Embedding 3초)을 두고 재시도는 끔. 실패하면 Gemini 없이 Hybrid 검색 결과로 대체 응답
+  - Gemini 호출마다 타임아웃(Chat 6초, Embedding 3초)을 두고 재시도는 끔. Chat이 실패하면 Gemini 추천 없이 검색 결과로 대체 응답하고, Embedding까지 실패하면 FULLTEXT로 대체
   - Redis Lua 스크립트로 사용자별(분당 3회, 하루 20회)·서비스 전체 호출 한도를 원자적으로 판정. 초과 시 429와 `Retry-After`
   - Rate Limiter는 전용 Redis 연결에 짧은 타임아웃을 둬, 인증용 Redis 동작에 영향을 주지 않음
   - Gemini가 추천한 ID는 실제 검색 후보 안에 있는지 검증하고, 제목 등은 DB 값으로 응답

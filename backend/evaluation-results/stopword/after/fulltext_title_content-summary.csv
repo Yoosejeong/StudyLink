@@ -1,0 +1,7 @@
+﻿strategy,k,group,queries,scored_queries,mean_recall_at_k,mean_ndcg_at_k,no_result_queries,no_result_correct,latency_samples,latency_mean_ms,latency_p50_ms,latency_p95_ms,latency_max_ms,measured_at
+fulltext_title_content,5,ALL,15,14,0.7500,0.7594,1,1,300,1.7920,1.7903,2.8340,11.3388,2026-10-30T22:48:09.356185
+fulltext_title_content,5,EXACT,4,4,0.8750,0.9033,0,0,80,2.2546,2.2137,2.9634,3.1316,2026-10-30T22:48:09.356185
+fulltext_title_content,5,BROAD,1,1,0.5000,0.6092,0,0,20,2.0400,2.0528,2.1899,2.4662,2026-10-30T22:48:09.356185
+fulltext_title_content,5,CONTENT,5,5,1.0000,0.9593,0,0,100,2.0061,1.8989,2.4118,11.3388,2026-10-30T22:48:09.356185
+fulltext_title_content,5,SEMANTIC,4,4,0.3750,0.4033,0,0,80,1.3009,1.4139,1.7837,2.0363,2026-10-30T22:48:09.356185
+fulltext_title_content,5,NO_RESULT,1,0,,,1,1,20,0.5866,0.5868,0.6854,0.7116,2026-10-30T22:48:09.356185

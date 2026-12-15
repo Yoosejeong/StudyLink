@@ -11,7 +11,8 @@ import java.util.List;
 
 public final class EvaluationDataset {
 
-    public static final String DEFAULT_PATH = "evaluation/search-queries.json";
+    // SEARCH_EVAL_DATASET으로 다른 평가셋(예: evaluation/search-queries-v2.json)을 지정할 수 있다
+    public static final String DEFAULT_PATH = System.getenv().getOrDefault("SEARCH_EVAL_DATASET", "evaluation/search-queries.json");
 
     private EvaluationDataset() {}
 

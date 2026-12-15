@@ -1,6 +1,7 @@
 package com.studycrew.studyBoard.repository;
 
 import com.studycrew.studyBoard.entity.StudyPost;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -16,4 +17,7 @@ public interface StudyPostRepository extends StudyPostRepositoryCustom, JpaRepos
 
     @EntityGraph(attributePaths = {"user", "postTags.tag"})
     Optional<StudyPost> findWithUserAndTagsByIdAndDeletedFalse(Long id);
+
+    @EntityGraph(attributePaths = {"postTags.tag"})
+    List<StudyPost> findWithTagsByIdIn(Collection<Long> ids);
 }

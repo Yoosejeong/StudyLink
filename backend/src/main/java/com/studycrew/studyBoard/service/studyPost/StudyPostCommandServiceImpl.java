@@ -1,5 +1,7 @@
 package com.studycrew.studyBoard.service.studyPost;
 
+import com.studycrew.studyBoard.ai.vector.sync.VectorSyncRecorder;
+import com.studycrew.studyBoard.ai.vector.sync.VectorSyncType;
 import com.studycrew.studyBoard.apiPayload.code.status.ErrorStatus;
 import com.studycrew.studyBoard.apiPayload.exception.handler.StudyPostHandler;
 import com.studycrew.studyBoard.converter.StudyPostConverter;
@@ -29,6 +31,7 @@ public class StudyPostCommandServiceImpl implements StudyPostCommandService {
     private final StudyPostRepository studyPostRepository;
     private final StudyApplicationRepository studyApplicationRepository;
     private final TagRepository tagRepository;
+    private final VectorSyncRecorder vectorSyncRecorder;
 
     @Override
     public StudyPost createStudyPost(StudyPostCreate dto, User user){
@@ -47,7 +50,9 @@ public class StudyPostCommandServiceImpl implements StudyPostCommandService {
 
             tags.forEach(studyPost::addTag);
         }
-        return studyPostRepository.save(studyPost);
+        StudyPost saved = studyPostRepository.save(studyPost);
+        vectorSyncRecorder.record(saved.getId(), VectorSyncType.CONTENT);
+        return saved;
     }
 
     @Override
@@ -58,6 +63,7 @@ public class StudyPostCommandServiceImpl implements StudyPostCommandService {
             throw new StudyPostHandler(ErrorStatus._STUDY_POST_FORBIDDEN);
         }
         studyPost.delete();
+        vectorSyncRecorder.record(studyPost.getId(), VectorSyncType.DELETE);
     }
 
     @Override
@@ -68,6 +74,7 @@ public class StudyPostCommandServiceImpl implements StudyPostCommandService {
             throw new StudyPostHandler(ErrorStatus._STUDY_POST_FORBIDDEN);
         }
         studyPost.update(dto.getTitle(), dto.getContent());
+        vectorSyncRecorder.record(studyPost.getId(), VectorSyncType.CONTENT);
         return studyPost;
     }
 
@@ -91,5 +98,6 @@ public class StudyPostCommandServiceImpl implements StudyPostCommandService {
             for (StudyApplication application : pendingApplications) {
                 application.reject();
             }
+            vectorSyncRecorder.record(studyPost.getId(), VectorSyncType.STATUS);
     }
 }

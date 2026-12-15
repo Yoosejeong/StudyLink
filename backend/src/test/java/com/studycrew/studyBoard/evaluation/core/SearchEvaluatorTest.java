@@ -105,6 +105,21 @@ class SearchEvaluatorTest {
     }
 
     @Test
+    void 지연시간이_의미없는_재계산_결과는_CSV에서_지연시간_컬럼을_뺀다(@TempDir Path dir) throws IOException {
+        EvaluationRun run = new SearchEvaluator(5, 0, 1).evaluate(fake(), QUERIES);
+
+        Path queries = CsvReportWriter.writeQueryResults(run, dir, false);
+        Path summary = CsvReportWriter.writeSummary(List.of(run), dir, "summary.csv", false);
+
+        List<String> queryLines = Files.readAllLines(queries, StandardCharsets.UTF_8);
+        assertThat(queryLines.get(0)).doesNotContain("latency").endsWith("no_result_correct");
+        assertThat(queryLines.get(2).split(",", -1)).hasSize(12);   // Q2: 쉼표 없는 행
+        List<String> summaryLines = Files.readAllLines(summary, StandardCharsets.UTF_8);
+        assertThat(summaryLines.get(0)).doesNotContain("latency").endsWith("no_result_correct,measured_at");
+        assertThat(summaryLines.get(1).split(",", -1)).hasSize(10);
+    }
+
+    @Test
     void CSV_특수문자를_이스케이프한다() {
         assertThat(CsvReportWriter.escape("a\"b")).isEqualTo("\"a\"\"b\"");
         assertThat(CsvReportWriter.escape("plain")).isEqualTo("plain");

@@ -2,19 +2,28 @@ package com.studycrew.studyBoard.ai.vector;
 
 import com.google.common.util.concurrent.ListenableFuture;
 import com.studycrew.studyBoard.entity.StudyPost;
+import com.studycrew.studyBoard.enums.StudyStatus;
 import io.qdrant.client.QdrantClient;
 import io.qdrant.client.grpc.Collections.Distance;
 import io.qdrant.client.grpc.Collections.VectorParams;
+import io.qdrant.client.grpc.JsonWithInt.Value;
+import io.qdrant.client.grpc.Points.DeletePoints;
 import io.qdrant.client.grpc.Points.PointStruct;
+import io.qdrant.client.grpc.Points.PointsIdsList;
+import io.qdrant.client.grpc.Points.PointsSelector;
 import io.qdrant.client.grpc.Points.QueryPoints;
+import io.qdrant.client.grpc.Points.RetrievedPoint;
+import io.qdrant.client.grpc.Points.SetPayloadPoints;
 import io.qdrant.client.grpc.Points.UpsertPoints;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ExecutionException;
 import java.util.stream.IntStream;
 
@@ -29,6 +38,11 @@ import static io.qdrant.client.WithPayloadSelectorFactory.enable;
 @RequiredArgsConstructor
 @ConditionalOnProperty(prefix = "app.vector", name = "enabled", havingValue = "true")
 public class StudyPostVectorStore {
+
+    public static final String STUDY_STATUS = "studyStatus";
+    // 임베딩 텍스트(제목·카테고리·본문) 해시: 같으면 다시 임베딩하지 않는다
+    public static final String TEXT_HASH = "textHash";
+    private static final Duration WRITE_TIMEOUT = Duration.ofSeconds(10);
 
     private final QdrantClient qdrantClient;
     private final VectorSearchProps props;
@@ -80,6 +94,33 @@ public class StudyPostVectorStore {
         return await(qdrantClient.countAsync(props.collection()), "개수 조회");
     }
 
+    public Optional<Map<String, Value>> findPayload(long studyPostId) {
+        List<RetrievedPoint> points = await(
+                qdrantClient.retrieveAsync(props.collection(), List.of(id(studyPostId)), true, false, null), "벡터 조회");
+        return points.isEmpty() ? Optional.empty() : Optional.of(points.get(0).getPayloadMap());
+    }
+
+    // 임베딩 없이 모집 상태 payload만 갱신
+    public void updateStatus(long studyPostId, StudyStatus status) {
+        SetPayloadPoints request = SetPayloadPoints.newBuilder()
+                .setCollectionName(props.collection())
+                .setWait(true)
+                .putAllPayload(Map.of(STUDY_STATUS, value(status == null ? "" : status.name())))
+                .setPointsSelector(PointsSelector.newBuilder()
+                        .setPoints(PointsIdsList.newBuilder().addIds(id(studyPostId))))
+                .build();
+        await(qdrantClient.setPayloadAsync(request, WRITE_TIMEOUT), "상태 갱신");
+    }
+
+    public void delete(long studyPostId) {
+        DeletePoints request = DeletePoints.newBuilder()
+                .setCollectionName(props.collection())
+                .setWait(true)
+                .setPoints(PointsSelector.newBuilder().setPoints(PointsIdsList.newBuilder().addIds(id(studyPostId))))
+                .build();
+        await(qdrantClient.deleteAsync(request, WRITE_TIMEOUT), "벡터 삭제");
+    }
+
     // 모집글 ID를 point ID로 사용해 다시 실행해도 같은 point를 덮어쓴다
     private PointStruct toPoint(StudyPost post, float[] vector) {
         return PointStruct.newBuilder()
@@ -87,8 +128,9 @@ public class StudyPostVectorStore {
                 .setVectors(vectors(vector))
                 .putAllPayload(Map.of(
                         "studyPostId", value(post.getId()),
-                        "studyStatus", value(post.getStudyStatus() == null ? "" : post.getStudyStatus().name()),
-                        "category", value(post.getCategory() == null ? "" : post.getCategory().name())))
+                        STUDY_STATUS, value(post.getStudyStatus() == null ? "" : post.getStudyStatus().name()),
+                        "category", value(post.getCategory() == null ? "" : post.getCategory().name()),
+                        TEXT_HASH, value(StudyPostEmbeddingText.hash(post))))
                 .build();
     }
 

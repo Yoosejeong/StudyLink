@@ -1,0 +1,6 @@
+request_id,question,question_type,eval_query_id,tech_condition,tech_ids,gemini_chat_called,tool_calls,extracted_keyword,fulltext_candidate_ids,vector_candidate_ids,hybrid_result_ids,gemini_picked_ids,rejected_ids,final_ids,response_status,cause,total_ms,gemini_turn1_ms,tool_ms,embedding_ms,gemini_turn2_ms
+20963b5e,백엔드 스터디 찾아줘,EXACT,Q01,NONE,,true,1,백엔드,28;1,1;28;6;19;5;9;4;3;7;15,1;28;6;19;5,1;28,,1;28,RECOMMENDED,OK,2438,979,503,422,955
+d9511284,Spring Boot 공부하고 싶어,CONTENT,Q06,KNOWN,SPRING_BOOT,true,1,Spring Boot,1,1;28;19;3;6;8;7;17;23;16,1,1,,1,RECOMMENDED,OK,2871,1300,481,427,1090
+a0d11ac0,서버 개발 프로젝트 하고 싶어,SEMANTIC,Q11,NONE,,true,1,서버,19,28;23;1;6;19;8;29;4;30;16,19;28;23;1;6,28;1;19,,28;1;19,RECOMMENDED,OK,3318,1043,430,401,1844
+933b039b,Rust 스터디 찾아줘,NO_RESULT,Q15,KNOWN,RUST,true,1,Rust,,1;19;6;3;5;4;13;2;7;9,,,,,NO_RESULT,NO_MATCHING_POSTS,4855,1832,489,462,2534
+4c05d40a,React와 Vue 또는 Svelte 프로젝트 찾아줘,AMBIGUOUS,,AMBIGUOUS,,false,0,,,,,,,,NEEDS_CLARIFICATION,AMBIGUOUS_QUERY,0,,,,

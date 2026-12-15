@@ -3,6 +3,10 @@ package com.studycrew.studyBoard.ai.vector;
 import com.studycrew.studyBoard.entity.StudyPost;
 import com.studycrew.studyBoard.enums.Category;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.Map;
 
 public final class StudyPostEmbeddingText {
@@ -23,6 +27,16 @@ public final class StudyPostEmbeddingText {
     public static String of(StudyPost post) {
         return "제목: %s\n카테고리: %s\n내용: %s".formatted(
                 nullToEmpty(post.getTitle()), categoryLabel(post.getCategory()), nullToEmpty(post.getContent()));
+    }
+
+    /** 임베딩 텍스트의 SHA-256 (내용이 바뀌었는지 판단해 불필요한 Gemini 호출을 줄인다) */
+    public static String hash(StudyPost post) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(of(post).getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     static String categoryLabel(Category category) {

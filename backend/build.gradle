@@ -13,6 +13,9 @@ java {
 	}
 }
 
+// Spring Boot 3.4.5 관리 버전(1.20.x)은 Docker Engine 29의 최소 API 버전을 지원하지 않는다
+ext['testcontainers.version'] = '1.21.4'
+
 configurations {
 	compileOnly {
 		extendsFrom annotationProcessor
@@ -43,6 +46,7 @@ dependencies {
 	annotationProcessor 'org.projectlombok:lombok'
 	testImplementation 'org.springframework.boot:spring-boot-starter-test'
 	testImplementation 'org.springframework.security:spring-security-test'
+	testImplementation 'org.testcontainers:junit-jupiter'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 	//Querydsl 추가
 	implementation 'com.querydsl:querydsl-jpa:5.0.0:jakarta'

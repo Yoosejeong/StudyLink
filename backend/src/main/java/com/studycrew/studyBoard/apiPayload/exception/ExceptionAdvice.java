@@ -1,5 +1,6 @@
 package com.studycrew.studyBoard.apiPayload.exception;
 
+import com.studycrew.studyBoard.ai.ratelimit.AiRateLimitExceededException;
 import com.studycrew.studyBoard.apiPayload.ApiResponse;
 import com.studycrew.studyBoard.apiPayload.code.ErrorReasonDTO;
 import com.studycrew.studyBoard.apiPayload.code.status.ErrorStatus;
@@ -71,6 +72,17 @@ public class ExceptionAdvice extends ResponseEntityExceptionHandler {
     public ResponseEntity onThrowException(GeneralException generalException, HttpServletRequest request) {
         ErrorReasonDTO errorReasonHttpStatus = generalException.getErrorReasonHttpStatus();
         return handleExceptionInternal(generalException,errorReasonHttpStatus,null,request);
+    }
+
+    @ExceptionHandler(value = AiRateLimitExceededException.class)
+    public ResponseEntity<Object> handleAiRateLimitExceeded(AiRateLimitExceededException e, WebRequest request) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.set(HttpHeaders.RETRY_AFTER, String.valueOf(e.getRetryAfterSeconds()));
+
+        ErrorReasonDTO reason = e.getErrorReasonHttpStatus();
+        ApiResponse<Object> body = ApiResponse.onFailure(reason.getCode(), reason.getMessage(),
+                Map.of("retryAfterSeconds", e.getRetryAfterSeconds()));
+        return super.handleExceptionInternal(e, body, headers, reason.getHttpStatus(), request);
     }
 
     private ResponseEntity<Object> handleExceptionInternal(Exception e, ErrorReasonDTO reason,

@@ -27,6 +27,11 @@ public enum ErrorStatus implements BaseErrorCode {
     _INVALID_ACCESS_TOKEN(HttpStatus.UNAUTHORIZED, "TOKEN4012", "유효하지 않은 Access 토큰입니다."),
     _ACCESS_TOKEN_EXPIRED(HttpStatus.UNAUTHORIZED, "TOKEN4011", "Access 토큰이 만료되었습니다."),
 
+    //AI 검색 관련 응답
+    _AI_SEARCH_USER_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "AI4290", "AI 검색 요청 한도를 초과했습니다. 잠시 후 다시 시도해 주세요."),
+    _AI_SEARCH_GLOBAL_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "AI4291", "AI 검색 요청이 많아 일시적으로 제한되었습니다. 잠시 후 다시 시도해 주세요."),
+    _AI_SEARCH_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "AI5030", "AI 검색을 일시적으로 사용할 수 없습니다."),
+
     //스터디글 관련 응답
     _STUDY_POST_NOT_FOUND(HttpStatus.NOT_FOUND, "POST4040", "스터디글이 없습니다."),
     _STUDY_POST_FORBIDDEN(HttpStatus.FORBIDDEN, "POST4030" , "스터디글에 권한이 없습니다." ),
