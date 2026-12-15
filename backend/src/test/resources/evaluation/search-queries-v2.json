@@ -31,7 +31,7 @@
   {"id":"Q30","type":"CONTENT","query":"인덱스 전략이랑 쿼리 최적화 배우고 싶어","keyword":"인덱스","relevance":{"5":2,"40":2}},
   {"id":"Q31","type":"CONTENT","query":"코루틴으로 비동기 처리 배우고 싶어","keyword":"코루틴","relevance":{"22":2,"35":1}},
   {"id":"Q32","type":"SEMANTIC","query":"컨테이너 오케스트레이션 공부하고 싶어","keyword":"오케스트레이션","relevance":{"17":2,"65":2,"3":1}},
-  {"id":"Q33","type":"SEMANTIC","query":"DB 성능 개선 공부하고 싶어","keyword":"DB 성능","relevance":{"5":2,"40":2,"32":1}},
+  {"id":"Q33","type":"SEMANTIC","query":"DB 성능 개선 공부하고 싶어","keyword":"DB 성능","relevance":{"5":2,"40":2}},
   {"id":"Q34","type":"SEMANTIC","query":"인공지능 공부 같이 할 사람","keyword":"인공지능","relevance":{"12":2,"13":2,"14":2,"56":2,"58":2,"60":2,"64":2,"57":2}},
   {"id":"Q35","type":"SEMANTIC","query":"자격증 시험 준비하고 싶어","keyword":"자격증","relevance":{"26":2,"65":2,"67":2,"77":2,"84":2,"85":2}},
   {"id":"Q36","type":"SEMANTIC","query":"개발자 취업 면접 준비하고 싶어","keyword":"면접","relevance":{"4":2,"54":2,"80":2}},
