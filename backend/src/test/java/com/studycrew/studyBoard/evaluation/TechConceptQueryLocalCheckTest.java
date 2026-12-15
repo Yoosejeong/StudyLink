@@ -2,8 +2,8 @@ package com.studycrew.studyBoard.evaluation;
 
 import com.studycrew.studyBoard.ai.hybrid.HybridSearchResult;
 import com.studycrew.studyBoard.ai.hybrid.RrfFusion;
-import com.studycrew.studyBoard.ai.hybrid.StudyPostHybridSearchService;
-import com.studycrew.studyBoard.ai.hybrid.StudyPostHybridSearchService.Candidates;
+import com.studycrew.studyBoard.ai.hybrid.StudyPostSemanticSearchService;
+import com.studycrew.studyBoard.ai.hybrid.StudyPostSemanticSearchService.Candidates;
 import com.studycrew.studyBoard.ai.hybrid.tech.TechCondition;
 import com.studycrew.studyBoard.ai.hybrid.tech.TechQueryParser;
 import com.studycrew.studyBoard.enums.StudyStatus;
@@ -49,7 +49,7 @@ class TechConceptQueryLocalCheckTest {
             TechCondition.Status.UNKNOWN, TechCondition.Operator.AND, List.of(), List.of("architecture"));
 
     @Autowired
-    StudyPostHybridSearchService hybridSearchService;
+    StudyPostSemanticSearchService searchService;
 
     @Test
     void 개념어_질문은_기술_조건으로_관련_글을_제외하지_않는다() {
@@ -58,12 +58,12 @@ class TechConceptQueryLocalCheckTest {
                 {"Clean Architecture 공부하고 싶어", "Clean Architecture"},
                 {"클린 아키텍처 공부하고 싶어", "클린 아키텍처"}}) {
             TechCondition condition = TechQueryParser.parse(query[0], query[1]);
-            Candidates candidates = hybridSearchService.collectCandidates(query[0], query[1], StudyStatus.RECRUITING);
+            Candidates candidates = searchService.collectCandidates(query[0], query[1], StudyStatus.RECRUITING);
             List<HybridSearchResult> fused =
                     RrfFusion.fuse(candidates.fulltextIds(), candidates.vectorIds(), RrfFusion.DEFAULT_K);
-            List<Long> passing = ids(hybridSearchService.filterValid(fused, StudyStatus.RECRUITING, fused.size(), condition));
-            List<Long> top5 = passing.stream().limit(StudyPostHybridSearchService.DEFAULT_TOP_K).toList();
-            List<Long> passingBeforeFix = ids(hybridSearchService.filterValid(fused, StudyStatus.RECRUITING, fused.size(), BEFORE_FIX));
+            List<Long> passing = ids(searchService.filterValid(fused, StudyStatus.RECRUITING, fused.size(), condition));
+            List<Long> top5 = passing.stream().limit(StudyPostSemanticSearchService.DEFAULT_TOP_K).toList();
+            List<Long> passingBeforeFix = ids(searchService.filterValid(fused, StudyStatus.RECRUITING, fused.size(), BEFORE_FIX));
             boolean inCandidates = ids(fused).contains(CLEAN_ARCHITECTURE_POST);
 
             rows.add(List.of(query[0], query[1], condition.status().name(), join(condition.unknownTerms()),

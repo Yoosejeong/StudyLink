@@ -1,7 +1,7 @@
 package com.studycrew.studyBoard.evaluation;
 
 import com.studycrew.studyBoard.ai.hybrid.HybridSearchResult;
-import com.studycrew.studyBoard.ai.hybrid.StudyPostHybridSearchService;
+import com.studycrew.studyBoard.ai.hybrid.StudyPostSemanticSearchService;
 import com.studycrew.studyBoard.ai.vector.StudyPostVectorStore;
 import com.studycrew.studyBoard.enums.StudyStatus;
 import com.studycrew.studyBoard.evaluation.core.CsvReportWriter;
@@ -23,7 +23,8 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * FULLTEXT(keyword) + Vector(query) RRF 결합 검색을 FULLTEXT·Vector 기준점과 같은 방식으로 평가한다.
+ * 실제 검색 서비스 경로(Vector + 기술 조건, Vector 실패 시 FULLTEXT 대체)를 FULLTEXT·Vector 기준점과 같은 방식으로 평가한다.
+ * 같은 후보로 방식만 바꿔 비교하려면 HybridCandidateCollectionTest + VectorTechConditionReplayEvaluationTest를 사용한다.
  * 질문마다 Gemini Embedding을 호출하므로 SEARCH_EVAL=true, GEMINI_API_KEY가 있을 때만 실행한다.
  */
 @SpringBootTest(properties = {
@@ -42,7 +43,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 })
 @EnabledIfEnvironmentVariable(named = "SEARCH_EVAL", matches = "true")
 @EnabledIfEnvironmentVariable(named = "GEMINI_API_KEY", matches = ".+")
-class HybridSearchEvaluationTest {
+class SearchServiceEvaluationTest {
 
     private static final int K = 5;
     // Gemini 무료 호출량을 아끼기 위해 질문당 1회만 호출 (지연시간은 Gemini Embedding 호출 포함 단일 측정값)
@@ -50,34 +51,35 @@ class HybridSearchEvaluationTest {
     private static final int MEASURED_ROUNDS = 1;
 
     @Autowired
-    StudyPostHybridSearchService hybridSearchService;
+    StudyPostSemanticSearchService searchService;
     @Autowired
     StudyPostVectorStore studyPostVectorStore;
     @Autowired
     StudyPostRepository studyPostRepository;
 
     @Test
-    void hybridSearch() {
+    void searchService() {
         assertThat(studyPostVectorStore.count())
                 .as("Qdrant에 모집글 벡터가 없습니다. 먼저 POST /api/ai/vector/index 를 호출하세요.")
                 .isEqualTo(studyPostRepository.findAllByDeletedFalseOrderByIdAsc().size());
 
         List<EvalQuery> queries = EvaluationDataset.load(EvaluationDataset.DEFAULT_PATH);
-        SearchStrategy hybrid = SearchStrategy.of("hybrid", (query, k) -> {
-            List<HybridSearchResult> results = hybridSearchService
+        SearchStrategy service = SearchStrategy.of("service", (query, k) -> {
+            List<HybridSearchResult> results = searchService
                     .search(query.query(), query.keyword(), StudyStatus.RECRUITING, k);
             // 서비스는 Vector 실패 시 FULLTEXT만으로 대체하므로, 평가가 FULLTEXT 결과로 채점되지 않도록 중단
-            if (results.stream().allMatch(r -> r.vectorRank() == null)) {
+            // (결과가 0개면 기술 조건으로 걸러진 정상 결과 없음일 수 있어 검사하지 않는다)
+            if (!results.isEmpty() && results.stream().allMatch(r -> r.vectorRank() == null)) {
                 throw new IllegalStateException("Vector 후보가 없습니다(Gemini/Qdrant 실패 가능성). query=" + query.id());
             }
             return results.stream().map(HybridSearchResult::studyPostId).toList();
         });
 
-        EvaluationRun run = new SearchEvaluator(K, WARMUP_ROUNDS, MEASURED_ROUNDS).evaluate(hybrid, queries);
+        EvaluationRun run = new SearchEvaluator(K, WARMUP_ROUNDS, MEASURED_ROUNDS).evaluate(service, queries);
 
         Path outputDir = CsvReportWriter.defaultOutputDir();
         CsvReportWriter.writeQueryResults(run, outputDir);
-        CsvReportWriter.writeSummary(List.of(run), outputDir, "hybrid-summary.csv");
+        CsvReportWriter.writeSummary(List.of(run), outputDir, "service-summary.csv");
         run.summaries().stream().map(Summary::toConsoleLine).forEach(System.out::println);
         System.out.println("CSV 저장 위치: " + outputDir.toAbsolutePath());
 

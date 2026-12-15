@@ -1,7 +1,7 @@
 package com.studycrew.studyBoard.evaluation;
 
-import com.studycrew.studyBoard.ai.hybrid.StudyPostHybridSearchService;
-import com.studycrew.studyBoard.ai.hybrid.StudyPostHybridSearchService.Candidates;
+import com.studycrew.studyBoard.ai.hybrid.StudyPostSemanticSearchService;
+import com.studycrew.studyBoard.ai.hybrid.StudyPostSemanticSearchService.Candidates;
 import com.studycrew.studyBoard.enums.StudyStatus;
 import com.studycrew.studyBoard.evaluation.core.CsvReportWriter;
 import com.studycrew.studyBoard.evaluation.core.EvalQuery;
@@ -47,7 +47,7 @@ class HybridCandidateCollectionTest {
             "query_id", "fulltext_ids", "vector_ids", "candidate_retrieval_ms", "collected_at");
 
     @Autowired
-    StudyPostHybridSearchService hybridSearchService;
+    StudyPostSemanticSearchService searchService;
 
     @Test
     void collectCandidates() {
@@ -57,7 +57,7 @@ class HybridCandidateCollectionTest {
 
         for (EvalQuery query : queries) {
             long start = System.nanoTime();
-            Candidates candidates = hybridSearchService.collectCandidates(query.query(), query.keyword(), StudyStatus.RECRUITING);
+            Candidates candidates = searchService.collectCandidates(query.query(), query.keyword(), StudyStatus.RECRUITING);
             double elapsedMs = (System.nanoTime() - start) / 1_000_000.0;
 
             // 서비스는 Vector 실패 시 빈 후보로 대체하므로, FULLTEXT만 저장되지 않도록 중단

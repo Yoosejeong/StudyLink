@@ -1,7 +1,7 @@
 package com.studycrew.studyBoard.ai.hybrid;
 
-import com.studycrew.studyBoard.ai.hybrid.StudyPostHybridSearchService.Candidates;
-import com.studycrew.studyBoard.ai.hybrid.StudyPostHybridSearchService.HybridSearchOutcome;
+import com.studycrew.studyBoard.ai.hybrid.StudyPostSemanticSearchService.Candidates;
+import com.studycrew.studyBoard.ai.hybrid.StudyPostSemanticSearchService.SearchOutcome;
 import com.studycrew.studyBoard.ai.hybrid.tech.TechConditionMatcher;
 import com.studycrew.studyBoard.ai.hybrid.tech.TechQueryParser;
 import com.studycrew.studyBoard.ai.vector.StudyPostVectorService;
@@ -58,7 +58,7 @@ class StudyPostTechCandidateLimitIntegrationTest {
     @Autowired JdbcTemplate jdbcTemplate;
     @Autowired QdrantClient qdrantClient;
     @Autowired StudyPostVectorService vectorService;
-    @Autowired StudyPostHybridSearchService hybridSearchService;
+    @Autowired StudyPostSemanticSearchService searchService;
     @Autowired StudyPostRepository studyPostRepository;
 
     @TestConfiguration
@@ -104,8 +104,8 @@ class StudyPostTechCandidateLimitIntegrationTest {
     @Test
     void 조건을_만족하는_글이_후보_밖에_있으면_찾지_못한다_현재_한계() {
         String query = "Swift 스터디 찾아줘";
-        Candidates candidates = hybridSearchService.collectCandidates(query, "Swift", StudyStatus.RECRUITING);
-        HybridSearchOutcome outcome = hybridSearchService.searchWithCondition(query, "Swift", StudyStatus.RECRUITING, 5);
+        Candidates candidates = searchService.collectCandidates(query, "Swift", StudyStatus.RECRUITING);
+        SearchOutcome outcome = searchService.searchWithCondition(query, "Swift", StudyStatus.RECRUITING, 5);
 
         // 조건을 만족하는 Swift 글은 DB에 있다 (SwiftUI 글은 관련 기술이라 조건 불충족)
         assertThat(TechConditionMatcher.matches(TechQueryParser.parse(query), textOf(SWIFT_POST))).isTrue();
@@ -124,7 +124,7 @@ class StudyPostTechCandidateLimitIntegrationTest {
     }
 
     private String textOf(long id) {
-        return StudyPostHybridSearchService.searchableText(studyPostRepository.findWithTagsByIdIn(List.of(id)).get(0));
+        return StudyPostSemanticSearchService.searchableText(studyPostRepository.findWithTagsByIdIn(List.of(id)).get(0));
     }
 
     private void insertPost(long id, String title, String content) {

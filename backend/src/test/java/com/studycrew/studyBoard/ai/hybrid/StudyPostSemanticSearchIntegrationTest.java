@@ -40,13 +40,13 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
         "app.vector.enabled=true",
         "app.vector.qdrant-host=localhost",
         "app.vector.qdrant-grpc-port=6334",
-        "app.vector.collection=" + StudyPostHybridSearchIntegrationTest.COLLECTION,
-        "app.vector.dimensions=" + StudyPostHybridSearchIntegrationTest.DIMENSIONS,
+        "app.vector.collection=" + StudyPostSemanticSearchIntegrationTest.COLLECTION,
+        "app.vector.dimensions=" + StudyPostSemanticSearchIntegrationTest.DIMENSIONS,
         "app.vector.embedding-model=test-model",
         "app.vector.gemini-api-key=test-key"
 })
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class StudyPostHybridSearchIntegrationTest {
+class StudyPostSemanticSearchIntegrationTest {
 
     static final String COLLECTION = "study_posts_hybrid_test";
     static final int DIMENSIONS = 6;
@@ -62,7 +62,7 @@ class StudyPostHybridSearchIntegrationTest {
     @Autowired JdbcTemplate jdbcTemplate;
     @Autowired QdrantClient qdrantClient;
     @Autowired StudyPostVectorService vectorService;
-    @Autowired StudyPostHybridSearchService hybridSearchService;
+    @Autowired StudyPostSemanticSearchService searchService;
 
     @TestConfiguration
     static class FakeEmbeddingConfig {
@@ -103,7 +103,7 @@ class StudyPostHybridSearchIntegrationTest {
 
     @Test
     void Vector_순위로_반환하고_FULLTEXT_결과를_섞지_않는다() {
-        List<HybridSearchResult> results = hybridSearchService.search("React 프로젝트 하고 싶어", "React", StudyStatus.RECRUITING, 5);
+        List<HybridSearchResult> results = searchService.search("React 프로젝트 하고 싶어", "React", StudyStatus.RECRUITING, 5);
 
         assertThat(results).extracting(HybridSearchResult::studyPostId).doesNotHaveDuplicates();
         HybridSearchResult top = results.get(0);
@@ -115,7 +115,7 @@ class StudyPostHybridSearchIntegrationTest {
     @Test
     void FULLTEXT_키워드에_없는_글도_Vector_후보로_들어온다() {
         // 기술 조건이 없는 질문: FULLTEXT 키워드("입문")와 관계없이 Vector("프로젝트")가 1·3번을 찾는다
-        List<HybridSearchResult> results = hybridSearchService.search("프로젝트 하고 싶어", "입문", StudyStatus.RECRUITING, 5);
+        List<HybridSearchResult> results = searchService.search("프로젝트 하고 싶어", "입문", StudyStatus.RECRUITING, 5);
 
         HybridSearchResult projectOnly = results.stream()
                 .filter(r -> r.studyPostId() == PROJECT_ONLY).findFirst().orElseThrow();
@@ -125,7 +125,7 @@ class StudyPostHybridSearchIntegrationTest {
 
     @Test
     void Qdrant에_벡터가_남아있어도_마감글과_삭제글은_MySQL_검증으로_제외된다() {
-        List<HybridSearchResult> results = hybridSearchService.search("React 프로젝트 하고 싶어", "React", StudyStatus.RECRUITING, 5);
+        List<HybridSearchResult> results = searchService.search("React 프로젝트 하고 싶어", "React", StudyStatus.RECRUITING, 5);
 
         assertThat(results).extracting(HybridSearchResult::studyPostId)
                 .doesNotContain(REACT_CLOSED, REACT_DELETED_LATER);
@@ -133,7 +133,7 @@ class StudyPostHybridSearchIntegrationTest {
 
     @Test
     void FULLTEXT_결과가_없으면_Vector_결과만으로_반환한다() {
-        List<HybridSearchResult> results = hybridSearchService.search("React 프로젝트 하고 싶어", "없는키워드", StudyStatus.RECRUITING, 5);
+        List<HybridSearchResult> results = searchService.search("React 프로젝트 하고 싶어", "없는키워드", StudyStatus.RECRUITING, 5);
 
         assertThat(results).isNotEmpty();
         assertThat(results).allSatisfy(r -> assertThat(r.fulltextRank()).isNull());

@@ -1,6 +1,6 @@
 package com.studycrew.studyBoard.ai.hybrid;
 
-import com.studycrew.studyBoard.ai.hybrid.StudyPostHybridSearchService.HybridSearchOutcome;
+import com.studycrew.studyBoard.ai.hybrid.StudyPostSemanticSearchService.SearchOutcome;
 import com.studycrew.studyBoard.ai.hybrid.tech.TechCondition.Status;
 import com.studycrew.studyBoard.ai.vector.StudyPostVectorService;
 import com.studycrew.studyBoard.ai.vector.VectorSearchException;
@@ -31,7 +31,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-class StudyPostHybridSearchServiceTest {
+class StudyPostSemanticSearchServiceTest {
 
     // 기본 동작 테스트는 기술 조건이 없는 질문을 사용 (기술 조건 테스트는 아래에 별도)
     private static final String QUERY = "서버 개발 프로젝트 하고 싶어";
@@ -39,13 +39,13 @@ class StudyPostHybridSearchServiceTest {
 
     private StudyPostRepository repository;
     private StudyPostVectorService vectorService;
-    private StudyPostHybridSearchService service;
+    private StudyPostSemanticSearchService service;
 
     @BeforeEach
     void setUp() {
         repository = mock(StudyPostRepository.class);
         vectorService = mock(StudyPostVectorService.class);
-        service = new StudyPostHybridSearchService(repository, vectorService);
+        service = new StudyPostSemanticSearchService(repository, vectorService);
     }
 
     @Test
@@ -174,7 +174,7 @@ class StudyPostHybridSearchServiceTest {
         vectorReturns(1L);
         dbHas(recruiting(1L));
 
-        HybridSearchOutcome outcome = service.searchWithCondition(QUERY, KEYWORD, StudyStatus.RECRUITING, 5);
+        SearchOutcome outcome = service.searchWithCondition(QUERY, KEYWORD, StudyStatus.RECRUITING, 5);
 
         assertThat(outcome.condition().status()).isEqualTo(Status.NONE);
         assertThat(outcome.results()).extracting(HybridSearchResult::studyPostId).containsExactly(1L);
@@ -193,7 +193,7 @@ class StudyPostHybridSearchServiceTest {
                 post(5L, "자바스크립트 심화", "클로저", List.of()),
                 post(6L, "알고리즘", "백준", List.of())));
 
-        HybridSearchOutcome outcome = service.searchWithCondition("Java 스터디 찾아줘", "Java", StudyStatus.RECRUITING, 5);
+        SearchOutcome outcome = service.searchWithCondition("Java 스터디 찾아줘", "Java", StudyStatus.RECRUITING, 5);
 
         assertThat(outcome.condition().techIds()).containsExactly("JAVA");
         assertThat(outcome.results()).extracting(HybridSearchResult::studyPostId).containsExactlyInAnyOrder(1L, 3L);
@@ -205,7 +205,7 @@ class StudyPostHybridSearchServiceTest {
         vectorReturns(1L, 2L);
         dbWithTagsHas(List.of(post(1L, "백엔드 스터디", "Spring Boot", List.of()), post(2L, "알고리즘", "백준", List.of())));
 
-        HybridSearchOutcome outcome = service.searchWithCondition("Rust 스터디 찾아줘", "Rust", StudyStatus.RECRUITING, 5);
+        SearchOutcome outcome = service.searchWithCondition("Rust 스터디 찾아줘", "Rust", StudyStatus.RECRUITING, 5);
 
         assertThat(outcome.condition().status()).isEqualTo(Status.KNOWN);
         assertThat(outcome.results()).isEmpty();
@@ -238,7 +238,7 @@ class StudyPostHybridSearchServiceTest {
 
     @Test
     void 기술_조건이_불명확하면_검색하지_않고_AMBIGUOUS와_빈_목록을_반환한다() {
-        HybridSearchOutcome outcome = service.searchWithCondition("React와 Vue 또는 Svelte", "React", StudyStatus.RECRUITING, 5);
+        SearchOutcome outcome = service.searchWithCondition("React와 Vue 또는 Svelte", "React", StudyStatus.RECRUITING, 5);
 
         assertThat(outcome.condition().status()).isEqualTo(Status.AMBIGUOUS);
         assertThat(outcome.results()).isEmpty();
@@ -252,7 +252,7 @@ class StudyPostHybridSearchServiceTest {
         vectorReturns(1L, 2L);
         dbWithTagsHas(List.of(post(1L, "Elixir로 웹 서버", "Phoenix", List.of()), post(2L, "Erlang 입문", "", List.of())));
 
-        HybridSearchOutcome outcome = service.searchWithCondition("Elixir 스터디 찾아줘", "Elixir", StudyStatus.RECRUITING, 5);
+        SearchOutcome outcome = service.searchWithCondition("Elixir 스터디 찾아줘", "Elixir", StudyStatus.RECRUITING, 5);
 
         assertThat(outcome.condition().status()).isEqualTo(Status.UNKNOWN);
         assertThat(outcome.results()).extracting(HybridSearchResult::studyPostId).containsExactly(1L);

@@ -169,7 +169,7 @@ public class StudyPostRepositoryImpl implements StudyPostRepositoryCustom {
                 .collect(Collectors.toList());
     }
 
-    // Hybrid 검색 후보용: 최신순이 아닌 FULLTEXT 관련도순, 동점이면 최신 글 우선
+    // 검색 대체 경로·평가용 FULLTEXT 후보: 최신순이 아닌 FULLTEXT 관련도순, 동점이면 최신 글 우선
     @SuppressWarnings("unchecked")
     @Override
     public List<Long> findFulltextIdsByRelevance(String rawKeyword, StudyStatus status, int limit) {

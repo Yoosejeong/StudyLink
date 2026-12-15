@@ -71,7 +71,7 @@ public class AiSearchSession {
         return List.copyOf(toolResults);
     }
 
-    // Hybrid 순위를 유지해야 하므로 순서를 보장하지 않는 Map.copyOf 대신 LinkedHashMap 복사본을 반환
+    // 검색 순위를 유지해야 하므로 순서를 보장하지 않는 Map.copyOf 대신 LinkedHashMap 복사본을 반환
     public synchronized Map<Long, StudySummary> candidates() {
         return Collections.unmodifiableMap(new LinkedHashMap<>(candidates));
     }

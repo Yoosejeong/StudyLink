@@ -1,6 +1,6 @@
 package com.studycrew.studyBoard.ai.hybrid;
 
-import com.studycrew.studyBoard.ai.hybrid.StudyPostHybridSearchService.HybridSearchOutcome;
+import com.studycrew.studyBoard.ai.hybrid.StudyPostSemanticSearchService.SearchOutcome;
 import com.studycrew.studyBoard.ai.hybrid.tech.TechCondition.Status;
 import com.studycrew.studyBoard.ai.vector.StudyPostVectorService;
 import com.studycrew.studyBoard.enums.StudyStatus;
@@ -65,7 +65,7 @@ class StudyPostTechConditionIntegrationTest {
     @Autowired JdbcTemplate jdbcTemplate;
     @Autowired QdrantClient qdrantClient;
     @Autowired StudyPostVectorService vectorService;
-    @Autowired StudyPostHybridSearchService hybridSearchService;
+    @Autowired StudyPostSemanticSearchService searchService;
     @Autowired StudyPostRepository studyPostRepository;
 
     @TestConfiguration
@@ -116,7 +116,7 @@ class StudyPostTechConditionIntegrationTest {
 
     @Test
     void Rust_글이_없으면_무관한_글을_반환하지_않고_빈_목록이다() {
-        HybridSearchOutcome outcome = search("Rust 스터디 찾아줘", "Rust");
+        SearchOutcome outcome = search("Rust 스터디 찾아줘", "Rust");
 
         assertThat(outcome.condition().status()).isEqualTo(Status.KNOWN);
         assertThat(outcome.results()).isEmpty();
@@ -143,7 +143,7 @@ class StudyPostTechConditionIntegrationTest {
 
     @Test
     void 기술_조건이_없는_질문은_기존_의미_검색을_유지한다() {
-        HybridSearchOutcome outcome = search("서버 개발 프로젝트 하고 싶어", "서버 개발");
+        SearchOutcome outcome = search("서버 개발 프로젝트 하고 싶어", "서버 개발");
 
         assertThat(outcome.condition().status()).isEqualTo(Status.NONE);
         assertThat(ids(outcome)).contains(SERVER_PROJECT).hasSizeGreaterThan(1);
@@ -177,8 +177,8 @@ class StudyPostTechConditionIntegrationTest {
 
     @Test
     void 미등록_기술은_표기가_있는_글만_찾고_없으면_빈_목록이다() {
-        HybridSearchOutcome elixir = search("Elixir 스터디 찾아줘", "Elixir");
-        HybridSearchOutcome haskell = search("Haskell 스터디 찾아줘", "Haskell");
+        SearchOutcome elixir = search("Elixir 스터디 찾아줘", "Elixir");
+        SearchOutcome haskell = search("Haskell 스터디 찾아줘", "Haskell");
 
         assertThat(elixir.condition().status()).isEqualTo(Status.UNKNOWN);
         assertThat(ids(elixir)).containsExactly(ELIXIR);
@@ -188,17 +188,17 @@ class StudyPostTechConditionIntegrationTest {
 
     @Test
     void AND_OR가_섞이면_AMBIGUOUS로_빈_목록이다() {
-        HybridSearchOutcome outcome = search("Java와 Kotlin 또는 React 스터디", "Java");
+        SearchOutcome outcome = search("Java와 Kotlin 또는 React 스터디", "Java");
 
         assertThat(outcome.condition().status()).isEqualTo(Status.AMBIGUOUS);
         assertThat(outcome.results()).isEmpty();
     }
 
-    private HybridSearchOutcome search(String query, String keyword) {
-        return hybridSearchService.searchWithCondition(query, keyword, StudyStatus.RECRUITING, 5);
+    private SearchOutcome search(String query, String keyword) {
+        return searchService.searchWithCondition(query, keyword, StudyStatus.RECRUITING, 5);
     }
 
-    private List<Long> ids(HybridSearchOutcome outcome) {
+    private List<Long> ids(SearchOutcome outcome) {
         return outcome.results().stream().map(HybridSearchResult::studyPostId).toList();
     }
 

@@ -32,7 +32,7 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @Service
-public class StudyPostHybridSearchService {
+public class StudyPostSemanticSearchService {
 
     static final int CANDIDATE_SIZE = 10;
     public static final int DEFAULT_TOP_K = 5;
@@ -41,12 +41,12 @@ public class StudyPostHybridSearchService {
     private final StudyPostVectorService studyPostVectorService;
 
     @Autowired
-    public StudyPostHybridSearchService(StudyPostRepository studyPostRepository,
+    public StudyPostSemanticSearchService(StudyPostRepository studyPostRepository,
                                         ObjectProvider<StudyPostVectorService> studyPostVectorService) {
         this(studyPostRepository, studyPostVectorService.getIfAvailable());
     }
 
-    public StudyPostHybridSearchService(StudyPostRepository studyPostRepository,
+    public StudyPostSemanticSearchService(StudyPostRepository studyPostRepository,
                                         @Nullable StudyPostVectorService studyPostVectorService) {
         this.studyPostRepository = studyPostRepository;
         this.studyPostVectorService = studyPostVectorService;
@@ -60,11 +60,11 @@ public class StudyPostHybridSearchService {
      * 질문의 기술 조건을 함께 반환한다. 조건이 있으면 조건을 만족하는 글만 남기고 부족한 수를 채우지 않는다.
      * AMBIGUOUS면 의도를 확정할 수 없어 검색하지 않고 빈 결과를 반환한다.
      */
-    public HybridSearchOutcome searchWithCondition(String query, String keyword, StudyStatus status, int topK) {
+    public SearchOutcome searchWithCondition(String query, String keyword, StudyStatus status, int topK) {
         TechCondition condition = TechQueryParser.parse(query, keyword);
         if (condition.status() == Status.AMBIGUOUS) {
-            log.info("Hybrid 검색: 기술 조건이 불명확해 결과를 반환하지 않습니다. condition={}", condition);
-            return new HybridSearchOutcome(List.of(), condition);
+            log.info("검색: 기술 조건이 불명확해 결과를 반환하지 않습니다. condition={}", condition);
+            return new SearchOutcome(List.of(), condition);
         }
         List<Long> vectorIds = vectorCandidates(query);
         // FULLTEXT는 Vector 후보가 하나도 없을 때만 조회한다 (Vector 장애·비활성 대비)
@@ -76,7 +76,7 @@ public class StudyPostHybridSearchService {
         log.info("검색: source={}, condition={}, vectorEnabled={}, vectorIds={}, fulltextIds={}, resultIds={}",
                 vectorIds.isEmpty() ? "FULLTEXT_FALLBACK" : "VECTOR", condition.status(), studyPostVectorService != null,
                 vectorIds, fulltextIds, results.stream().map(HybridSearchResult::studyPostId).toList());
-        return new HybridSearchOutcome(results, condition);
+        return new SearchOutcome(results, condition);
     }
 
     // 평가용: 같은 후보로 Vector·FULLTEXT·RRF 결합 방식을 비교할 수 있게 두 후보를 모두 조회한다
@@ -155,7 +155,7 @@ public class StudyPostHybridSearchService {
         return String.join("\n", Objects.toString(post.getTitle(), ""), Objects.toString(post.getContent(), ""), tags);
     }
 
-    public record HybridSearchOutcome(List<HybridSearchResult> results, TechCondition condition) {}
+    public record SearchOutcome(List<HybridSearchResult> results, TechCondition condition) {}
 
     /** 각 검색의 후보 ID (순서 = 순위) */
     public record Candidates(List<Long> fulltextIds, List<Long> vectorIds) {}

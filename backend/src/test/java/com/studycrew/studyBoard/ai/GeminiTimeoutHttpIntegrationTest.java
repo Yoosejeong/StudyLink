@@ -4,7 +4,7 @@ import com.google.genai.Client;
 import com.studycrew.studyBoard.ai.AiSearchResponse.Recommendation;
 import com.studycrew.studyBoard.ai.AiSearchResponse.Status;
 import com.studycrew.studyBoard.ai.hybrid.HybridSearchResult;
-import com.studycrew.studyBoard.ai.hybrid.StudyPostHybridSearchService;
+import com.studycrew.studyBoard.ai.hybrid.StudyPostSemanticSearchService;
 import com.studycrew.studyBoard.ai.ratelimit.AiSearchRateLimiter;
 import com.studycrew.studyBoard.enums.StudyStatus;
 import com.studycrew.studyBoard.support.FulltextIndexTestSupport;
@@ -81,7 +81,7 @@ class GeminiTimeoutHttpIntegrationTest {
     private static final FakeGemini GEMINI = new FakeGemini();
 
     @Autowired AiSearchService aiSearchService;
-    @MockitoSpyBean StudyPostHybridSearchService hybridSearchService;
+    @MockitoSpyBean StudyPostSemanticSearchService searchService;
     @MockitoBean AiSearchRateLimiter aiSearchRateLimiter;
     @Autowired JdbcTemplate jdbcTemplate;
     @Autowired ApplicationContext context;
@@ -105,7 +105,7 @@ class GeminiTimeoutHttpIntegrationTest {
     @BeforeEach
     void reset() {
         GEMINI.reset();
-        clearInvocations(hybridSearchService);
+        clearInvocations(searchService);
     }
 
     @AfterAll
@@ -124,7 +124,7 @@ class GeminiTimeoutHttpIntegrationTest {
         GEMINI.embedding = Step.DELAY;
 
         long start = System.currentTimeMillis();
-        List<Long> ids = hybridSearchService.searchWithCondition("Java 스터디 찾아줘", "Java", StudyStatus.RECRUITING, 5)
+        List<Long> ids = searchService.searchWithCondition("Java 스터디 찾아줘", "Java", StudyStatus.RECRUITING, 5)
                 .results().stream().map(HybridSearchResult::studyPostId).toList();
         long elapsed = System.currentTimeMillis() - start;
 
@@ -139,7 +139,7 @@ class GeminiTimeoutHttpIntegrationTest {
         GEMINI.embedding = Step.UNAVAILABLE;
 
         long start = System.currentTimeMillis();
-        hybridSearchService.searchWithCondition("Java 스터디 찾아줘", "Java", StudyStatus.RECRUITING, 5);
+        searchService.searchWithCondition("Java 스터디 찾아줘", "Java", StudyStatus.RECRUITING, 5);
         long elapsed = System.currentTimeMillis() - start;
 
         assertThat(GEMINI.embeddingRequests.get()).isEqualTo(1);
@@ -187,7 +187,7 @@ class GeminiTimeoutHttpIntegrationTest {
         assertThat(ids(response)).containsExactly(JAVA);
         assertThat(GEMINI.chatRequests.get()).isEqualTo(2);
         // Tool 안에서 한 번만 검색하고, Chat 실패 후 대체 검색을 다시 하지 않는다
-        verify(hybridSearchService, times(1)).searchWithCondition(anyString(), any(), any(), anyInt());
+        verify(searchService, times(1)).searchWithCondition(anyString(), any(), any(), anyInt());
         assertThat(output).contains("AI searchStudies completed").contains("cause=GEMINI_TIMEOUT_AFTER_TOOL");
     }
 

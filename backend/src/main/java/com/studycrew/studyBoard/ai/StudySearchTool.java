@@ -1,8 +1,8 @@
 package com.studycrew.studyBoard.ai;
 
 import com.studycrew.studyBoard.ai.hybrid.HybridSearchResult;
-import com.studycrew.studyBoard.ai.hybrid.StudyPostHybridSearchService;
-import com.studycrew.studyBoard.ai.hybrid.StudyPostHybridSearchService.HybridSearchOutcome;
+import com.studycrew.studyBoard.ai.hybrid.StudyPostSemanticSearchService;
+import com.studycrew.studyBoard.ai.hybrid.StudyPostSemanticSearchService.SearchOutcome;
 import com.studycrew.studyBoard.ai.hybrid.tech.TechCondition;
 import com.studycrew.studyBoard.entity.StudyPost;
 import com.studycrew.studyBoard.enums.Category;
@@ -26,7 +26,7 @@ import java.util.stream.Collectors;
 @Component
 @RequiredArgsConstructor
 public class StudySearchTool {
-    private final StudyPostHybridSearchService hybridSearchService;
+    private final StudyPostSemanticSearchService searchService;
     private final StudyPostRepository studyPostRepository;
 
     @Tool(description = "StudyLink DB에서 모집 중인 스터디를 최대 5개 검색합니다. 사용자의 질문 전체는 시스템이 함께 전달하므로 "
@@ -50,11 +50,11 @@ public class StudySearchTool {
         return search(query, normalized, session);
     }
 
-    /** Hybrid 검색 후 MySQL로 검증된 모집글만 반환하고, 세션에 후보로 기록한다. */
+    /** 검색(Vector + 기술 조건, Vector 실패 시 FULLTEXT) 후 MySQL로 검증된 모집글만 반환하고, 세션에 후보로 기록한다. */
     public SearchResult search(String query, @Nullable String keyword, @Nullable AiSearchSession session) {
         try {
-            HybridSearchOutcome outcome = hybridSearchService.searchWithCondition(
-                    query, keyword, StudyStatus.RECRUITING, StudyPostHybridSearchService.DEFAULT_TOP_K);
+            SearchOutcome outcome = searchService.searchWithCondition(
+                    query, keyword, StudyStatus.RECRUITING, StudyPostSemanticSearchService.DEFAULT_TOP_K);
             if (outcome.condition().status() == TechCondition.Status.AMBIGUOUS) {
                 if (session != null) {
                     session.markAmbiguous();
@@ -96,7 +96,7 @@ public class StudySearchTool {
         return session == null ? "-" : session.requestId();
     }
 
-    // 추천에 필요한 최소 정보만 Hybrid 결과 순서대로 전달
+    // 추천에 필요한 최소 정보만 검색 결과 순서대로 전달
     private List<StudySummary> summaries(List<HybridSearchResult> results) {
         if (results.isEmpty()) {
             return List.of();

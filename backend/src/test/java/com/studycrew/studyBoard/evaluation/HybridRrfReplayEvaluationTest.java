@@ -2,7 +2,7 @@ package com.studycrew.studyBoard.evaluation;
 
 import com.studycrew.studyBoard.ai.hybrid.HybridSearchResult;
 import com.studycrew.studyBoard.ai.hybrid.RrfFusion;
-import com.studycrew.studyBoard.ai.hybrid.StudyPostHybridSearchService;
+import com.studycrew.studyBoard.ai.hybrid.StudyPostSemanticSearchService;
 import com.studycrew.studyBoard.ai.hybrid.tech.TechCondition;
 import com.studycrew.studyBoard.ai.hybrid.tech.TechQueryParser;
 import com.studycrew.studyBoard.enums.StudyStatus;
@@ -63,7 +63,7 @@ class HybridRrfReplayEvaluationTest {
                     .thenComparing(HybridSearchResult::studyPostId, Comparator.reverseOrder());
 
     @Autowired
-    StudyPostHybridSearchService hybridSearchService;
+    StudyPostSemanticSearchService searchService;
 
     @Test
     void compareRrfVariants() throws IOException {
@@ -87,7 +87,7 @@ class HybridRrfReplayEvaluationTest {
             SearchStrategy strategy = SearchStrategy.of(variant.getKey(), (query, k) -> {
                 StoredCandidates stored = candidates.get(query.id());
                 List<HybridSearchResult> fused = variant.getValue().apply(stored.fulltextIds(), stored.vectorIds());
-                List<HybridSearchResult> results = hybridSearchService.filterValid(fused, StudyStatus.RECRUITING, k);
+                List<HybridSearchResult> results = searchService.filterValid(fused, StudyStatus.RECRUITING, k);
                 for (int i = 0; i < results.size(); i++) {
                     HybridSearchResult r = results.get(i);
                     rankRows.add(List.of(variant.getKey(), query.id(), String.valueOf(i + 1), String.valueOf(r.studyPostId()),
@@ -128,7 +128,7 @@ class HybridRrfReplayEvaluationTest {
             }
             StoredCandidates stored = candidates.get(query.id());
             List<HybridSearchResult> fused = RrfFusion.fuse(stored.fulltextIds(), stored.vectorIds(), RrfFusion.DEFAULT_K);
-            return hybridSearchService.filterValid(fused, StudyStatus.RECRUITING, k, condition).stream()
+            return searchService.filterValid(fused, StudyStatus.RECRUITING, k, condition).stream()
                     .map(HybridSearchResult::studyPostId)
                     .toList();
         });

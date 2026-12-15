@@ -5,7 +5,7 @@ import com.studycrew.studyBoard.ai.AiSearchResponse.Recommendation;
 import com.studycrew.studyBoard.ai.StudyRecommender.AiRecommendation;
 import com.studycrew.studyBoard.ai.StudyRecommender.AiRecommendation.Pick;
 import com.studycrew.studyBoard.ai.StudySearchTool.StudySummary;
-import com.studycrew.studyBoard.ai.hybrid.StudyPostHybridSearchService;
+import com.studycrew.studyBoard.ai.hybrid.StudyPostSemanticSearchService;
 import com.studycrew.studyBoard.ai.hybrid.tech.TechCondition;
 import com.studycrew.studyBoard.ai.hybrid.tech.TechQueryParser;
 import com.studycrew.studyBoard.ai.ratelimit.AiSearchRateLimiter;
@@ -118,10 +118,10 @@ public class AiSearchService {
             return finish(session, AiSearchResponse.searchResultsOnly(candidates.values()), "NO_VALID_RECOMMENDATION", true);
         }
         return finish(session, AiSearchResponse.recommended(verified.values().stream()
-                .limit(StudyPostHybridSearchService.DEFAULT_TOP_K).toList()), "OK", true);
+                .limit(StudyPostSemanticSearchService.DEFAULT_TOP_K).toList()), "OK", true);
     }
 
-    // Gemini 없이 Hybrid 검색만 수행. 키워드를 추출할 수 없으므로 기술 조건이 있을 때만 질문 전체를 FULLTEXT에 사용
+    // Gemini 추천 없이 검색만 수행. 키워드를 추출할 수 없으므로 기술 조건이 있을 때만 질문 전체를 FULLTEXT에 사용
     private AiSearchResponse searchWithoutRecommender(String message, TechCondition condition, AiSearchSession session,
                                                       String cause) {
         String keyword = condition.filtersResults() ? message : null;

@@ -48,7 +48,7 @@ public class VectorSearchConfig {
                 .model(props.embeddingModel())
                 .dimensions(props.dimensions())
                 .build();
-        // 검색 질문 임베딩이 실패하면 Hybrid가 FULLTEXT로 바로 대체하도록 재시도하지 않는다.
+        // 검색 질문 임베딩이 실패하면 검색 서비스가 FULLTEXT로 바로 대체하도록 재시도하지 않는다.
         // 문서 임베딩(Qdrant 동기화)은 outbox가 백오프로 재시도하므로 여기서 중복 재시도하지 않는다
         RetryTemplate retryTemplate = RetryTemplate.builder().maxAttempts(1).build();
         return new GoogleGenAiTextEmbeddingModel(connection, options, retryTemplate);
