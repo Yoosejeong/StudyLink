@@ -22,9 +22,13 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * FULLTEXT(키워드)와 Vector(자연어 질문) 후보를 RRF로 합친다.
- * 한쪽 검색이 실패하면 다른 쪽 결과만으로 결합한다. Vector 검색이 꺼진 환경(app.vector.enabled 미설정)에서는
- * FULLTEXT 결과만 사용하고, 기술 조건과 모집 상태 검증은 그대로 적용한다.
+ * 순위는 Vector(자연어 질문) 검색으로 정하고, FULLTEXT(키워드)는 Vector 후보가 없을 때만 대체 경로로 사용한다.
+ * Gemini·Qdrant 장애, Vector 검색이 꺼진 환경(app.vector.enabled 미설정)에서도 FULLTEXT로 답할 수 있고,
+ * 어느 경로든 기술 조건과 모집 상태 검증은 그대로 적용한다.
+ *
+ * 처음에는 두 후보를 RRF로 섞었지만, 평가(evaluation-results/expanded-2026-12-14)에서 섞어도 순위 이득이 없고
+ * 키워드만 겹치는 글이 올라오는 노이즈가 확인되어 결합을 그만뒀다. 같은 후보로 방식을 비교하는 평가용
+ * collectCandidates와 RrfFusion은 남겨 둔다.
  */
 @Slf4j
 @Service
@@ -62,17 +66,20 @@ public class StudyPostHybridSearchService {
             log.info("Hybrid 검색: 기술 조건이 불명확해 결과를 반환하지 않습니다. condition={}", condition);
             return new HybridSearchOutcome(List.of(), condition);
         }
-        Candidates candidates = collectCandidates(query, keyword, status);
-        List<HybridSearchResult> fused =
-                RrfFusion.fuse(candidates.fulltextIds(), candidates.vectorIds(), RrfFusion.DEFAULT_K);
-        List<HybridSearchResult> results = filterValid(fused, status, topK, condition);
-        log.info("Hybrid 검색: condition={}, vectorEnabled={}, fulltextIds={}, vectorIds={}, resultIds={}",
-                condition.status(), studyPostVectorService != null, candidates.fulltextIds(), candidates.vectorIds(),
-                results.stream().map(HybridSearchResult::studyPostId).toList());
+        List<Long> vectorIds = vectorCandidates(query);
+        // FULLTEXT는 Vector 후보가 하나도 없을 때만 조회한다 (Vector 장애·비활성 대비)
+        List<Long> fulltextIds = vectorIds.isEmpty() ? fulltextCandidates(keyword, status) : List.of();
+        List<HybridSearchResult> ranked = vectorIds.isEmpty()
+                ? RrfFusion.fuse(fulltextIds, List.of(), RrfFusion.DEFAULT_K)
+                : RrfFusion.fuse(List.of(), vectorIds, RrfFusion.DEFAULT_K);
+        List<HybridSearchResult> results = filterValid(ranked, status, topK, condition);
+        log.info("검색: source={}, condition={}, vectorEnabled={}, vectorIds={}, fulltextIds={}, resultIds={}",
+                vectorIds.isEmpty() ? "FULLTEXT_FALLBACK" : "VECTOR", condition.status(), studyPostVectorService != null,
+                vectorIds, fulltextIds, results.stream().map(HybridSearchResult::studyPostId).toList());
         return new HybridSearchOutcome(results, condition);
     }
 
-    // 후보 조회와 결합을 나눠, 같은 후보로 RRF 설정만 바꿔 비교할 수 있게 한다
+    // 평가용: 같은 후보로 Vector·FULLTEXT·RRF 결합 방식을 비교할 수 있게 두 후보를 모두 조회한다
     public Candidates collectCandidates(String query, String keyword, StudyStatus status) {
         return new Candidates(fulltextCandidates(keyword, status), vectorCandidates(query));
     }
@@ -101,7 +108,7 @@ public class StudyPostHybridSearchService {
         try {
             return studyPostRepository.findFulltextIdsByRelevance(keyword, status, CANDIDATE_SIZE);
         } catch (RuntimeException e) {
-            log.warn("Hybrid 검색: FULLTEXT 검색 실패, Vector 결과만 사용합니다. cause={}", e.toString());
+            log.warn("검색: FULLTEXT 검색 실패, 결과 없이 반환합니다. cause={}", e.toString());
             return List.of();
         }
     }
@@ -115,7 +122,7 @@ public class StudyPostHybridSearchService {
                     .map(VectorSearchResult::studyPostId)
                     .toList();
         } catch (RuntimeException e) {
-            log.warn("Hybrid 검색: Vector 검색 실패, FULLTEXT 결과만 사용합니다. vectorFallback={}, cause={}",
+            log.warn("검색: Vector 검색 실패, FULLTEXT로 대체합니다. vectorFallback={}, cause={}",
                     GeminiHttp.isTimeout(e) ? "TIMEOUT" : "ERROR", e.toString());
             return List.of();
         }

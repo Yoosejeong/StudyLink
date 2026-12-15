@@ -49,31 +49,53 @@ class StudyPostHybridSearchServiceTest {
     }
 
     @Test
-    void FULLTEXT는_키워드로_Vector는_질문으로_후보_10개씩_조회한다() {
+    void Vector는_질문으로_후보_10개를_조회하고_후보가_있으면_FULLTEXT를_조회하지_않는다() {
+        vectorReturns(1L);
+        dbHas(recruiting(1L));
+
+        service.search(QUERY, KEYWORD, StudyStatus.RECRUITING, 5);
+
+        verify(vectorService).search(QUERY, 10);
+        verify(repository, never()).findFulltextIdsByRelevance(anyString(), any(), anyInt());
+    }
+
+    @Test
+    void Vector_후보가_없으면_FULLTEXT는_키워드로_후보_10개를_조회한다() {
         fulltextReturns();
         vectorReturns();
 
         service.search(QUERY, KEYWORD, StudyStatus.RECRUITING, 5);
 
         verify(repository).findFulltextIdsByRelevance(KEYWORD, StudyStatus.RECRUITING, 10);
-        verify(vectorService).search(QUERY, 10);
     }
 
     @Test
-    void 두_검색에_모두_나온_글을_위로_올려_상위_5개를_반환한다() {
+    void Vector_순위를_그대로_쓰고_FULLTEXT_결과를_섞지_않는다() {
+        // RRF로 섞던 때는 두 검색에 모두 나온 6번이 1위였고 FULLTEXT 전용 글(1~5)도 섞였다
         fulltextReturns(1L, 2L, 3L, 4L, 5L, 6L);
-        vectorReturns(6L, 7L, 8L, 9L, 10L, 11L);
+        vectorReturns(7L, 8L, 6L, 9L, 10L, 11L);
         dbHas(recruiting(LongStream.rangeClosed(1, 11).boxed().toArray(Long[]::new)));
 
         List<HybridSearchResult> results = service.search(QUERY, KEYWORD, StudyStatus.RECRUITING, 5);
 
-        assertThat(results).hasSize(5);
-        assertThat(results.get(0).studyPostId()).isEqualTo(6L);
-        assertThat(results).extracting(HybridSearchResult::studyPostId).doesNotHaveDuplicates();
+        assertThat(results).extracting(HybridSearchResult::studyPostId).containsExactly(7L, 8L, 6L, 9L, 10L);
+        assertThat(results).allSatisfy(r -> assertThat(r.fulltextRank()).isNull());
     }
 
     @Test
-    void FULLTEXT가_실패하면_Vector_결과만_사용한다() {
+    void Vector가_실패해도_FULLTEXT_대체_결과에_기술_조건을_적용한다() {
+        fulltextReturns(2L, 1L);
+        when(vectorService.search(anyString(), anyInt())).thenThrow(new VectorSearchException("Gemini timeout"));
+        dbWithTagsHas(List.of(
+                post(1L, "Java 백엔드 스터디", "", List.of()),
+                post(2L, "JavaScript 입문", "", List.of())));
+
+        assertThat(service.search("Java 스터디", "Java", StudyStatus.RECRUITING, 5))
+                .extracting(HybridSearchResult::studyPostId).containsExactly(1L);
+    }
+
+    @Test
+    void Vector_결과가_있으면_FULLTEXT_장애와_무관하게_반환한다() {
         when(repository.findFulltextIdsByRelevance(anyString(), any(), anyInt()))
                 .thenThrow(new DataAccessResourceFailureException("MySQL down"));
         vectorReturns(3L, 1L);
@@ -136,8 +158,9 @@ class StudyPostHybridSearchServiceTest {
 
     @Test
     void 상태_조건이_없으면_마감글도_포함하고_삭제글만_제외한다() {
-        fulltextReturns();
-        vectorReturns(1L, 2L);
+        // Vector 후보가 없어 FULLTEXT 대체 경로로 상태 조건(null)이 전달되는지도 확인
+        fulltextReturns(1L, 2L);
+        vectorReturns();
         dbHas(List.of(post(1L, StudyStatus.CLOSED, false), post(2L, StudyStatus.RECRUITING, true)));
 
         assertThat(service.search(QUERY, KEYWORD, null, 5))

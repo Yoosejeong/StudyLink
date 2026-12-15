@@ -102,19 +102,19 @@ class StudyPostHybridSearchIntegrationTest {
     }
 
     @Test
-    void 두_검색에_모두_나온_글은_한_번만_반환되고_1위가_된다() {
+    void Vector_순위로_반환하고_FULLTEXT_결과를_섞지_않는다() {
         List<HybridSearchResult> results = hybridSearchService.search("React 프로젝트 하고 싶어", "React", StudyStatus.RECRUITING, 5);
 
         assertThat(results).extracting(HybridSearchResult::studyPostId).doesNotHaveDuplicates();
         HybridSearchResult top = results.get(0);
         assertThat(top.studyPostId()).isEqualTo(REACT_PROJECT);
-        assertThat(top.fulltextRank()).isNotNull();
-        assertThat(top.vectorRank()).isNotNull();
+        assertThat(top.vectorRank()).isEqualTo(1);
+        assertThat(results).allSatisfy(r -> assertThat(r.fulltextRank()).isNull());
     }
 
     @Test
     void FULLTEXT_키워드에_없는_글도_Vector_후보로_들어온다() {
-        // 기술 조건이 없는 질문: FULLTEXT("입문")는 2번만, Vector("프로젝트")는 1·3번을 찾는다
+        // 기술 조건이 없는 질문: FULLTEXT 키워드("입문")와 관계없이 Vector("프로젝트")가 1·3번을 찾는다
         List<HybridSearchResult> results = hybridSearchService.search("프로젝트 하고 싶어", "입문", StudyStatus.RECRUITING, 5);
 
         HybridSearchResult projectOnly = results.stream()
