@@ -134,6 +134,42 @@ class TechQueryParserTest {
         assertThat(TechQueryParser.parse("서버 개발 프로젝트 하고 싶어", "서버 개발").status()).isEqualTo(Status.NONE);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"React.js 스터디 찾아요", "ReactJS로 프로젝트 하고 싶어", "react.js 공부"})
+    void React_js는_React_하나로_해석한다(String query) {
+        // 이전에는 React + JavaScript(.js)로 읽고 "."를 불명확한 연결로 봐서 AMBIGUOUS였다
+        TechCondition condition = TechQueryParser.parse(query);
+
+        assertThat(condition.status()).isEqualTo(Status.KNOWN);
+        assertThat(condition.techIds()).containsExactly("REACT");
+    }
+
+    @Test
+    void 확장자형_js는_다른_이름_뒤에서는_JavaScript로_보지_않는다() {
+        TechCondition express = TechQueryParser.parse("Express.js 스터디");
+
+        assertThat(express.status()).isNotEqualTo(Status.AMBIGUOUS);
+        assertThat(express.techIds()).doesNotContain("JAVASCRIPT");
+    }
+
+    @Test
+    void 등록된_js_표기와_단독_JS_TS는_그대로_해석한다() {
+        assertThat(TechQueryParser.parse("Node.js 스터디").techIds()).containsExactly("NODE_JS");
+        assertThat(TechQueryParser.parse("Next.js 블로그 만들기").techIds()).containsExactly("NEXT_JS");
+        assertThat(TechQueryParser.parse("Vue.js 스터디").techIds()).containsExactly("VUE");
+        assertThat(TechQueryParser.parse("JS 기초 스터디").techIds()).containsExactly("JAVASCRIPT");
+        assertThat(TechQueryParser.parse("TS 스터디").techIds()).containsExactly("TYPESCRIPT");
+    }
+
+    @Test
+    void React_js도_다른_기술과_AND로_묶인다() {
+        TechCondition condition = TechQueryParser.parse("React.js와 TypeScript 프로젝트");
+
+        assertThat(condition.status()).isEqualTo(Status.KNOWN);
+        assertThat(condition.operator()).isEqualTo(Operator.AND);
+        assertThat(condition.techIds()).containsExactly("REACT", "TYPESCRIPT");
+    }
+
     @Test
     void 질문에_조건이_있으면_키워드보다_질문을_우선한다() {
         assertThat(TechQueryParser.parse("Java 또는 Kotlin 스터디", "Java").operator()).isEqualTo(Operator.OR);

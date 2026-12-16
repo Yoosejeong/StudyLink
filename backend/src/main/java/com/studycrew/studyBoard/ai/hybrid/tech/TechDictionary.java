@@ -25,6 +25,13 @@ import java.util.stream.Collectors;
  */
 public final class TechDictionary {
 
+    /**
+     * "React.js", "Express.js"처럼 다른 이름 뒤에 붙는 확장자형 별칭.
+     * 바로 앞이 "."이면 독립된 기술로 보지 않는다 (React.js를 React + JavaScript로 읽어 AMBIGUOUS가 되던 문제).
+     * DEFAULT 생성 중 AliasPattern.of에서 쓰므로 DEFAULT보다 먼저 선언해야 한다.
+     */
+    private static final Set<String> DOT_SUFFIX_ALIASES = Set.of("js", "ts");
+
     public static final TechDictionary DEFAULT = new TechDictionary(List.of(
             TechTerm.of("JAVA", List.of("java", "자바"), Set.of("KOTLIN", "SPRING")),
             TechTerm.of("JAVASCRIPT", List.of("javascript", "js", "자바스크립트"), Set.of("TYPESCRIPT", "NODE_JS")),
@@ -42,7 +49,7 @@ public final class TechDictionary {
             TechTerm.of("JPA", List.of("jpa")).withBroader("JAVA"),
             TechTerm.of("DJANGO", List.of("django", "장고"), Set.of("PYTHON")).withBroader("PYTHON"),
             TechTerm.of("NODE_JS", List.of("node.js", "nodejs"), Set.of("JAVASCRIPT")).withBroader("JAVASCRIPT"),
-            TechTerm.of("REACT", List.of("react", "리액트"), Set.of("REACT_NATIVE", "NEXT_JS")),
+            TechTerm.of("REACT", List.of("react", "react.js", "reactjs", "리액트"), Set.of("REACT_NATIVE", "NEXT_JS")),
             TechTerm.of("REACT_NATIVE", List.of("react native", "리액트 네이티브"), Set.of("REACT")),
             TechTerm.of("NEXT_JS", List.of("next.js", "nextjs"), Set.of("REACT")).withBroader("REACT"),
             TechTerm.of("VUE", List.of("vue", "vue.js")),
@@ -147,7 +154,10 @@ public final class TechDictionary {
 
     private record AliasPattern(String techId, Pattern pattern) {
         static AliasPattern of(String techId, String alias) {
-            return new AliasPattern(techId, boundaryPattern(alias));
+            Pattern pattern = DOT_SUFFIX_ALIASES.contains(alias)
+                    ? Pattern.compile("(?<![a-z0-9.])" + Pattern.quote(alias) + "(?![a-z0-9])")
+                    : boundaryPattern(alias);
+            return new AliasPattern(techId, pattern);
         }
     }
 }
