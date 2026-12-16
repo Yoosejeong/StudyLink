@@ -1,5 +1,6 @@
 package com.studycrew.studyBoard.ai;
 
+import com.studycrew.studyBoard.ai.hybrid.StudyPostSemanticSearchService;
 import com.studycrew.studyBoard.ai.StudySearchTool.StudySummary;
 import com.studycrew.studyBoard.enums.Category;
 
@@ -49,8 +50,10 @@ public record AiSearchResponse(Status status, String message, List<Recommendatio
                 "원하는 기술 조건을 명확히 알려주세요. 예: \"React와 TypeScript 모두\" 또는 \"Vue 또는 Svelte\"", List.of());
     }
 
+    // Tool이 여러 번 호출되면 후보가 5개를 넘게 쌓이므로, 추천(RECOMMENDED)과 같이 먼저 찾은 순서대로 5개만 보여준다
     static AiSearchResponse searchResultsOnly(Collection<StudySummary> studies) {
         return new AiSearchResponse(Status.SEARCH_RESULTS_ONLY, "AI 추천 이유를 만들지 못해 검색 결과를 그대로 보여드립니다.",
-                studies.stream().map(study -> Recommendation.of(study, null)).toList());
+                studies.stream().limit(StudyPostSemanticSearchService.DEFAULT_TOP_K)
+                        .map(study -> Recommendation.of(study, null)).toList());
     }
 }

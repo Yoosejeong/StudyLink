@@ -205,6 +205,38 @@ class AiSearchServiceTest {
     }
 
     @Test
+    void Tool이_여러_번_호출돼_후보가_쌓여도_검색_결과만_보여줄_때_먼저_찾은_5개만_반환한다() {
+        // Gemini가 키워드를 바꿔 Tool을 두 번 부르면 후보가 10개 쌓인다. 예전에는 10개를 모두 보여줬다 (#70)
+        StudySummary[] first = studies(1, 5);
+        StudySummary[] second = studies(6, 10);
+        AiSearchResponse response = service(session -> {
+            completeToolSearch(session, "OK", first);
+            completeToolSearch(session, "OK", second);
+            throw timeout();
+        }).search(USER, "React나 프론트엔드 스터디");
+
+        assertThat(response.status()).isEqualTo(Status.SEARCH_RESULTS_ONLY);
+        assertThat(response.recommendations()).extracting(Recommendation::studyPostId).containsExactly(1L, 2L, 3L, 4L, 5L);
+    }
+
+    @Test
+    void 유효한_추천이_없어_검색_결과만_보여줄_때도_5개까지만_반환한다() {
+        AiSearchResponse response = service(session -> {
+            completeToolSearch(session, "OK", studies(1, 10));
+            return new AiRecommendation("추천", List.of(new Pick(999L, "후보에 없는 글")));
+        }).search(USER, "Java 스터디");
+
+        assertThat(response.status()).isEqualTo(Status.SEARCH_RESULTS_ONLY);
+        assertThat(response.recommendations()).hasSize(5);
+    }
+
+    private StudySummary[] studies(long from, long to) {
+        return java.util.stream.LongStream.rangeClosed(from, to)
+                .mapToObj(id -> new StudySummary(id, "스터디 " + id, Category.FRONTEND, ""))
+                .toArray(StudySummary[]::new);
+    }
+
+    @Test
     void Tool이_결과_없음으로_완료한_뒤_timeout이면_다시_검색하지_않고_결과_없음이다() {
         AiSearchResponse response = service(session -> {
             completeToolSearch(session, "NO_RESULT");
