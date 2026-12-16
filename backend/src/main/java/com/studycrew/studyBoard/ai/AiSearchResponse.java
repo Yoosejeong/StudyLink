@@ -19,7 +19,9 @@ public record AiSearchResponse(Status status, String message, List<Recommendatio
         /** 기술 조건이 불명확해 추천하지 않음 */
         NEEDS_CLARIFICATION,
         /** Gemini 오류 또는 유효한 추천이 없어 검증된 검색 결과만 반환 (추천 이유 없음) */
-        SEARCH_RESULTS_ONLY
+        SEARCH_RESULTS_ONLY,
+        /** Gemini·Qdrant 장애로 검색 자체를 하지 못함. 결과 없음(NO_RESULT)과 구분해 다시 시도를 안내한다 */
+        SEARCH_UNAVAILABLE
     }
 
     public record Recommendation(Long studyPostId, String title, Category category, String reason) {
@@ -35,6 +37,11 @@ public record AiSearchResponse(Status status, String message, List<Recommendatio
 
     static AiSearchResponse noResult() {
         return new AiSearchResponse(Status.NO_RESULT, "조건에 맞는 모집 중인 스터디를 찾지 못했습니다.", List.of());
+    }
+
+    static AiSearchResponse searchUnavailable() {
+        return new AiSearchResponse(Status.SEARCH_UNAVAILABLE,
+                "검색 서비스에 일시적인 문제가 있어요. 잠시 후 다시 시도해 주세요.", List.of());
     }
 
     static AiSearchResponse needsClarification() {

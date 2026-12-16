@@ -183,6 +183,47 @@ class StudyPostSemanticSearchServiceTest {
     }
 
     @Test
+    void Vector가_실패하고_FULLTEXT_키워드도_없으면_검색_불가로_표시한다() {
+        // Gemini 장애로 Chat 없이 검색하면 기술 조건이 없는 질문은 키워드가 없어 FULLTEXT도 돌지 못한다
+        when(vectorService.search(anyString(), anyInt(), any())).thenThrow(new VectorSearchException("Gemini down"));
+
+        SearchOutcome outcome = service.searchWithCondition(QUERY, null, StudyStatus.RECRUITING, 5);
+
+        assertThat(outcome.results()).isEmpty();
+        assertThat(outcome.searchUnavailable()).isTrue();
+        verify(repository, never()).findFulltextIdsByRelevance(anyString(), any(), anyInt());
+    }
+
+    @Test
+    void Vector와_FULLTEXT가_모두_실패하면_검색_불가로_표시한다() {
+        when(repository.findFulltextIdsByRelevance(anyString(), any(), anyInt()))
+                .thenThrow(new DataAccessResourceFailureException("MySQL down"));
+        when(vectorService.search(anyString(), anyInt(), any())).thenThrow(new VectorSearchException("Qdrant down"));
+
+        assertThat(service.searchWithCondition(QUERY, KEYWORD, StudyStatus.RECRUITING, 5).searchUnavailable()).isTrue();
+    }
+
+    @Test
+    void Vector가_실패해도_FULLTEXT가_검색했으면_결과가_없어도_검색_불가가_아니다() {
+        // FULLTEXT로 실제 검색을 했으므로 결과가 없으면 "조건에 맞는 글 없음"이 맞다
+        fulltextReturns();
+        when(vectorService.search(anyString(), anyInt(), any())).thenThrow(new VectorSearchException("Gemini down"));
+
+        SearchOutcome outcome = service.searchWithCondition(QUERY, KEYWORD, StudyStatus.RECRUITING, 5);
+
+        assertThat(outcome.results()).isEmpty();
+        assertThat(outcome.searchUnavailable()).isFalse();
+    }
+
+    @Test
+    void Vector_검색이_꺼진_환경은_장애가_아니다() {
+        // app.vector.enabled 미설정: FULLTEXT만 쓰는 정상 설정이라 키워드가 없어도 검색 불가로 보지 않는다
+        StudyPostSemanticSearchService fulltextOnly = new StudyPostSemanticSearchService(repository, (StudyPostVectorService) null);
+
+        assertThat(fulltextOnly.searchWithCondition(QUERY, null, StudyStatus.RECRUITING, 5).searchUnavailable()).isFalse();
+    }
+
+    @Test
     void 키워드가_없으면_FULLTEXT를_호출하지_않고_Vector만_사용한다() {
         vectorReturns(1L);
         dbHas(recruiting(1L));

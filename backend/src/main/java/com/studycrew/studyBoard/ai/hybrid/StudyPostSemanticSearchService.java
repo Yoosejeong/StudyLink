@@ -72,19 +72,27 @@ public class StudyPostSemanticSearchService {
             return new SearchOutcome(List.of(), condition);
         }
         int candidateSize = condition.filtersResults() ? TECH_CANDIDATE_SIZE : CANDIDATE_SIZE;
-        List<Long> vectorIds = vectorCandidates(query, status, candidateSize);
+        Fetched vector = vectorCandidates(query, status, candidateSize);
+        List<Long> vectorIds = vector.ids();
         List<Long> fulltextIds = List.of();
         String source;
         List<HybridSearchResult> results;
+        boolean searchUnavailable = false;
         if (vectorIds.isEmpty()) {
             source = "FULLTEXT_FALLBACK";
-            fulltextIds = fulltextCandidates(keyword, status, candidateSize);
+            Fetched fulltext = fulltextCandidates(keyword, status, candidateSize);
+            fulltextIds = fulltext.ids();
             results = filterValid(fulltextRanked(fulltextIds), status, topK, condition);
+            // Vector가 실패했는데 FULLTEXT도 돌지 못했으면(키워드 없음·FULLTEXT 실패) "결과 없음"이 아니라 검색 불가다
+            searchUnavailable = vector.failed() && (isBlank(keyword) || fulltext.failed());
+            if (searchUnavailable) {
+                source = "UNAVAILABLE";
+            }
         } else {
             source = "VECTOR";
             results = filterValid(RrfFusion.fuse(List.of(), vectorIds, RrfFusion.DEFAULT_K), status, topK, condition);
             if (condition.filtersResults() && results.size() < topK) {
-                fulltextIds = fulltextCandidates(keyword, status, candidateSize);
+                fulltextIds = fulltextCandidates(keyword, status, candidateSize).ids();
                 List<HybridSearchResult> supplement =
                         filterValid(fulltextRanked(fulltextIds), status, candidateSize, condition);
                 int before = results.size();
@@ -97,13 +105,14 @@ public class StudyPostSemanticSearchService {
         log.info("검색: source={}, condition={}, vectorEnabled={}, vectorIds={}, fulltextIds={}, resultIds={}",
                 source, condition.status(), studyPostVectorService != null,
                 vectorIds, fulltextIds, results.stream().map(HybridSearchResult::studyPostId).toList());
-        return new SearchOutcome(results, condition);
+        return new SearchOutcome(results, condition, searchUnavailable);
     }
 
     // 평가용: 같은 후보로 Vector·FULLTEXT·RRF 결합 방식을 비교할 수 있게 두 후보를 모두 조회한다.
     // 저장된 평가 후보와 같은 조건(각 10개, 모집 상태 필터 없음)을 유지한다.
     public Candidates collectCandidates(String query, String keyword, StudyStatus status) {
-        return new Candidates(fulltextCandidates(keyword, status, CANDIDATE_SIZE), vectorCandidates(query, null, CANDIDATE_SIZE));
+        return new Candidates(fulltextCandidates(keyword, status, CANDIDATE_SIZE).ids(),
+                vectorCandidates(query, null, CANDIDATE_SIZE).ids());
     }
 
     private static List<HybridSearchResult> fulltextRanked(List<Long> fulltextIds) {
@@ -148,30 +157,31 @@ public class StudyPostSemanticSearchService {
                 .toList();
     }
 
-    private List<Long> fulltextCandidates(String keyword, StudyStatus status, int size) {
-        if (keyword == null || keyword.isBlank()) {
-            return List.of();
+    private Fetched fulltextCandidates(String keyword, StudyStatus status, int size) {
+        if (isBlank(keyword)) {
+            return Fetched.of(List.of());
         }
         try {
-            return studyPostRepository.findFulltextIdsByRelevance(keyword, status, size);
+            return Fetched.of(studyPostRepository.findFulltextIdsByRelevance(keyword, status, size));
         } catch (RuntimeException e) {
             log.warn("검색: FULLTEXT 검색 실패, FULLTEXT 결과 없이 진행합니다. cause={}", e.toString());
-            return List.of();
+            return Fetched.FAILED;
         }
     }
 
-    private List<Long> vectorCandidates(String query, @Nullable StudyStatus status, int size) {
-        if (studyPostVectorService == null || query == null || query.isBlank()) {
-            return List.of();
+    // Vector 검색이 꺼진 환경(서비스 없음)은 실패가 아니라 FULLTEXT만 쓰는 정상 설정으로 본다
+    private Fetched vectorCandidates(String query, @Nullable StudyStatus status, int size) {
+        if (studyPostVectorService == null || isBlank(query)) {
+            return Fetched.of(List.of());
         }
         try {
-            return studyPostVectorService.search(query, size, status).stream()
+            return Fetched.of(studyPostVectorService.search(query, size, status).stream()
                     .map(VectorSearchResult::studyPostId)
-                    .toList();
+                    .toList());
         } catch (RuntimeException e) {
             log.warn("검색: Vector 검색 실패, FULLTEXT로 대체합니다. vectorFallback={}, cause={}",
                     GeminiHttp.isTimeout(e) ? "TIMEOUT" : "ERROR", e.toString());
-            return List.of();
+            return Fetched.FAILED;
         }
     }
 
@@ -202,7 +212,28 @@ public class StudyPostSemanticSearchService {
         return String.join("\n", Objects.toString(post.getTitle(), ""), Objects.toString(post.getContent(), ""), tags);
     }
 
-    public record SearchOutcome(List<HybridSearchResult> results, TechCondition condition) {}
+    /**
+     * @param searchUnavailable Vector 검색이 실패했고 FULLTEXT로도 대체하지 못해 검색 자체를 하지 못함.
+     *                          결과가 비어 있어도 "조건에 맞는 글 없음"과 구분해야 한다.
+     */
+    public record SearchOutcome(List<HybridSearchResult> results, TechCondition condition, boolean searchUnavailable) {
+        public SearchOutcome(List<HybridSearchResult> results, TechCondition condition) {
+            this(results, condition, false);
+        }
+    }
+
+    /** 후보 조회 결과. failed는 조회 중 예외가 난 경우 (조회하지 않은 경우와 구분) */
+    private record Fetched(List<Long> ids, boolean failed) {
+        static final Fetched FAILED = new Fetched(List.of(), true);
+
+        static Fetched of(List<Long> ids) {
+            return new Fetched(ids, false);
+        }
+    }
+
+    private static boolean isBlank(@Nullable String text) {
+        return text == null || text.isBlank();
+    }
 
     /** 각 검색의 후보 ID (순서 = 순위) */
     public record Candidates(List<Long> fulltextIds, List<Long> vectorIds) {}

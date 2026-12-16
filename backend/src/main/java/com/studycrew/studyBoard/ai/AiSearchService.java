@@ -79,7 +79,7 @@ public class AiSearchService {
         }
         return session.isAmbiguous()
                 ? finish(session, AiSearchResponse.needsClarification(), cause, true)
-                : finish(session, AiSearchResponse.noResult(), cause, true);
+                : finish(session, emptyResult(session), cause, true);
     }
 
     // Gemini가 추천한 ID 중 이번 요청에서 Tool이 반환한 검증된 후보만 남긴다
@@ -95,8 +95,9 @@ public class AiSearchService {
                 return finish(session, AiSearchResponse.needsClarification(), "AMBIGUOUS_TOOL_RESULT", true);
             }
             String cause = session.toolCalls() == 0 ? "TOOL_NOT_CALLED"
-                    : session.toolFailures() > 0 ? "TOOL_FAILED" : "NO_MATCHING_POSTS";
-            return finish(session, AiSearchResponse.noResult(), cause, true);
+                    : session.toolFailures() > 0 ? "TOOL_FAILED"
+                    : session.isSearchUnavailable() ? "SEARCH_UNAVAILABLE" : "NO_MATCHING_POSTS";
+            return finish(session, emptyResult(session), cause, true);
         }
 
         Map<Long, Recommendation> verified = new LinkedHashMap<>();
@@ -128,8 +129,13 @@ public class AiSearchService {
         studySearchTool.search(message, keyword, session);
         Map<Long, StudySummary> candidates = session.candidates();
         return candidates.isEmpty()
-                ? finish(session, AiSearchResponse.noResult(), cause, true)
+                ? finish(session, emptyResult(session), cause, true)
                 : finish(session, AiSearchResponse.searchResultsOnly(candidates.values()), cause, true);
+    }
+
+    // 후보가 없을 때: 검색이 장애로 이뤄지지 못했으면 "결과 없음"으로 안내하지 않는다
+    private AiSearchResponse emptyResult(AiSearchSession session) {
+        return session.isSearchUnavailable() ? AiSearchResponse.searchUnavailable() : AiSearchResponse.noResult();
     }
 
     private AiSearchResponse finish(AiSearchSession session, AiSearchResponse response, String cause, boolean geminiCalled) {
