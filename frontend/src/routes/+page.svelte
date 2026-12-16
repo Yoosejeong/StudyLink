@@ -55,12 +55,14 @@
 
 	function switchToGeneral() {
 		searchMode = 'general';
+		// AI 결과를 복원하며 시작한 경우 일반 목록을 아직 불러오지 않았을 수 있다
+		if (studies.length === 0) loadInitialList();
 	}
 
 	function onAiNotEnabled() {
 		// 서버에 AI 엔드포인트가 없는 환경(404): 토글을 숨기고 일반 검색으로 복귀
 		aiAvailable = false;
-		searchMode = 'general';
+		switchToGeneral();
 		alert('현재 환경에서는 AI 검색을 사용할 수 없어요. 일반 검색을 이용해 주세요.');
 	}
 
@@ -254,15 +256,18 @@
 			}
 		}
 
-		if (studies.length === 0) {
-			const statusParam = $page.url.searchParams.get('status');
-			const kwParam = $page.url.searchParams.get('rawKeyword') ?? '';
-			currentStatus = statusParam;
-			activeKeyword = kwParam;
-			keyword = kwParam;
-			loadList(true);
-		}
+		if (studies.length === 0) loadInitialList();
 	});
+
+	// URL의 모집 상태·검색어로 첫 목록을 불러온다 (첫 진입, AI 결과 복원 후 일반 검색 전환)
+	function loadInitialList() {
+		const statusParam = $page.url.searchParams.get('status');
+		const kwParam = $page.url.searchParams.get('rawKeyword') ?? '';
+		currentStatus = statusParam;
+		activeKeyword = kwParam;
+		keyword = kwParam;
+		loadList(true);
+	}
 
 	afterNavigate((navigation) => {
 		// 뒤로가기(popstate) 시에는 스냅샷 복구를 절대적으로 신뢰하고 API 재호출(loadList)을 완전 차단합니다!
@@ -363,7 +368,7 @@
 				type="button"
 				role="tab"
 				aria-selected={searchMode === 'general'}
-				on:click={() => (searchMode = 'general')}
+				on:click={switchToGeneral}
 				class="rounded-md px-4 py-1.5 font-medium transition {searchMode === 'general'
 					? 'bg-white text-[#252A32] shadow-sm'
 					: 'text-gray-500 hover:text-[#252A32]'}">일반 검색</button
