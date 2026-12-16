@@ -38,6 +38,7 @@ import java.util.function.Function;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
@@ -222,7 +223,7 @@ class AiSearchIntegrationTest {
 
     @Test
     void Qdrant_장애면_FULLTEXT로_대체하고_기술_조건과_모집_상태_검증을_유지한다() {
-        doThrow(new VectorSearchException("Qdrant down")).when(vectorService).search(anyString(), anyInt());
+        doThrow(new VectorSearchException("Qdrant down")).when(vectorService).search(anyString(), anyInt(), any());
 
         AiSearchResponse response = search("Java 스터디 찾아줘", "Java");
 

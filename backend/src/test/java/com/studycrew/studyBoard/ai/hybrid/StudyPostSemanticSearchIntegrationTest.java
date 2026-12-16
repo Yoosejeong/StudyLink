@@ -1,6 +1,7 @@
 package com.studycrew.studyBoard.ai.hybrid;
 
 import com.studycrew.studyBoard.ai.vector.StudyPostVectorService;
+import com.studycrew.studyBoard.ai.vector.VectorSearchResult;
 import com.studycrew.studyBoard.enums.StudyStatus;
 import com.studycrew.studyBoard.support.FulltextIndexTestSupport;
 import io.qdrant.client.QdrantClient;
@@ -129,6 +130,20 @@ class StudyPostSemanticSearchIntegrationTest {
 
         assertThat(results).extracting(HybridSearchResult::studyPostId)
                 .doesNotContain(REACT_CLOSED, REACT_DELETED_LATER);
+    }
+
+    @Test
+    void Qdrant_조회_단계에서_모집_중인_글만_후보로_가져온다() {
+        String query = "React 프로젝트 하고 싶어";
+        List<Long> all = vectorService.search(query, 10).stream().map(VectorSearchResult::studyPostId).toList();
+        List<Long> recruiting = vectorService.search(query, 10, StudyStatus.RECRUITING).stream()
+                .map(VectorSearchResult::studyPostId).toList();
+
+        // 마감 글은 Qdrant 단계에서 빠져 후보 자리를 차지하지 않는다 (#70)
+        assertThat(all).contains(REACT_CLOSED);
+        assertThat(recruiting).contains(REACT_PROJECT).doesNotContain(REACT_CLOSED);
+        // 색인 후 MySQL에서만 삭제된 글은 payload가 모집 중이라 후보에 남지만, 서비스의 MySQL 재검증에서 빠진다
+        assertThat(recruiting).contains(REACT_DELETED_LATER);
     }
 
     @Test

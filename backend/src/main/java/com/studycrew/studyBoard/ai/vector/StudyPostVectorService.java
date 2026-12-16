@@ -1,10 +1,12 @@
 package com.studycrew.studyBoard.ai.vector;
 
 import com.studycrew.studyBoard.entity.StudyPost;
+import com.studycrew.studyBoard.enums.StudyStatus;
 import com.studycrew.studyBoard.repository.StudyPostRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -42,7 +44,12 @@ public class StudyPostVectorService {
     }
 
     public List<VectorSearchResult> search(String query, int topK) {
-        return vectorStore.search(geminiEmbedder.embedQuery(query), topK);
+        return search(query, topK, null);
+    }
+
+    /** status가 있으면 Qdrant에서 그 모집 상태의 글만 후보로 가져온다 */
+    public List<VectorSearchResult> search(String query, int topK, @Nullable StudyStatus status) {
+        return vectorStore.search(geminiEmbedder.embedQuery(query), topK, status);
     }
 
     public record IndexResult(String collection, int indexedPosts, long totalPoints, long elapsedMs) {}

@@ -55,7 +55,8 @@ class StudyPostSemanticSearchServiceTest {
 
         service.search(QUERY, KEYWORD, StudyStatus.RECRUITING, 5);
 
-        verify(vectorService).search(QUERY, 10);
+        // 기술 조건이 없으면 후보 10개, Qdrant에서 모집 중인 글만 조회
+        verify(vectorService).search(QUERY, 10, StudyStatus.RECRUITING);
         verify(repository, never()).findFulltextIdsByRelevance(anyString(), any(), anyInt());
     }
 
@@ -85,13 +86,61 @@ class StudyPostSemanticSearchServiceTest {
     @Test
     void Vector가_실패해도_FULLTEXT_대체_결과에_기술_조건을_적용한다() {
         fulltextReturns(2L, 1L);
-        when(vectorService.search(anyString(), anyInt())).thenThrow(new VectorSearchException("Gemini timeout"));
+        when(vectorService.search(anyString(), anyInt(), any())).thenThrow(new VectorSearchException("Gemini timeout"));
         dbWithTagsHas(List.of(
                 post(1L, "Java 백엔드 스터디", "", List.of()),
                 post(2L, "JavaScript 입문", "", List.of())));
 
         assertThat(service.search("Java 스터디", "Java", StudyStatus.RECRUITING, 5))
                 .extracting(HybridSearchResult::studyPostId).containsExactly(1L);
+    }
+
+    @Test
+    void 기술_조건이_있으면_Vector_후보를_넉넉히_조회한다() {
+        vectorReturns(1L);
+        dbWithTagsHas(List.of(post(1L, "Java 스터디", "", List.of())));
+
+        service.search("Java 스터디 찾아줘", "Java", StudyStatus.RECRUITING, 5);
+
+        // 조건을 만족하는 글이 의미상 상위 10개 밖에 있을 수 있어 30개를 가져와 거른다
+        verify(vectorService).search("Java 스터디 찾아줘", 30, StudyStatus.RECRUITING);
+    }
+
+    @Test
+    void 기술_조건_결과가_모자라면_조건을_통과한_FULLTEXT_글을_Vector_결과_뒤에_채운다() {
+        vectorReturns(1L, 2L);
+        fulltextReturns(3L, 2L, 1L);
+        dbWithTagsHas(List.of(
+                post(1L, "Java 백엔드 스터디", "", List.of()),
+                post(2L, "JavaScript 입문", "", List.of()),
+                post(3L, "자바 문법 정리", "", List.of())));
+
+        List<HybridSearchResult> results = service.search("Java 스터디 찾아줘", "Java", StudyStatus.RECRUITING, 5);
+
+        // Vector가 찾은 1번이 먼저, FULLTEXT에서 조건을 통과한 3번이 뒤에 붙고, JavaScript(2번)는 어느 쪽에서도 빠진다
+        assertThat(results).extracting(HybridSearchResult::studyPostId).containsExactly(1L, 3L);
+        assertThat(results.get(0).vectorRank()).isNotNull();
+        assertThat(results.get(1).fulltextRank()).isNotNull();
+    }
+
+    @Test
+    void 기술_조건이_없으면_결과가_모자라도_FULLTEXT로_보충하지_않는다() {
+        // 기술 조건 없는 질문에서 FULLTEXT를 섞으면 키워드만 겹치는 글이 올라오는 노이즈가 생긴다
+        vectorReturns(1L);
+        dbHas(recruiting(1L));
+
+        assertThat(service.search(QUERY, KEYWORD, StudyStatus.RECRUITING, 5))
+                .extracting(HybridSearchResult::studyPostId).containsExactly(1L);
+        verify(repository, never()).findFulltextIdsByRelevance(anyString(), any(), anyInt());
+    }
+
+    @Test
+    void 기술_조건_결과가_이미_다_차면_FULLTEXT를_조회하지_않는다() {
+        vectorReturns(1L, 2L, 3L, 4L, 5L, 6L);
+        dbWithTagsHas(LongStream.rangeClosed(1, 6).mapToObj(id -> post(id, "Java 스터디 " + id, "", List.of())).toList());
+
+        assertThat(service.search("Java 스터디 찾아줘", "Java", StudyStatus.RECRUITING, 5)).hasSize(5);
+        verify(repository, never()).findFulltextIdsByRelevance(anyString(), any(), anyInt());
     }
 
     @Test
@@ -108,7 +157,7 @@ class StudyPostSemanticSearchServiceTest {
     @Test
     void Vector가_실패하면_FULLTEXT_결과만_사용한다() {
         fulltextReturns(2L, 4L);
-        when(vectorService.search(anyString(), anyInt())).thenThrow(new VectorSearchException("Qdrant down"));
+        when(vectorService.search(anyString(), anyInt(), any())).thenThrow(new VectorSearchException("Qdrant down"));
         dbHas(recruiting(2L, 4L));
 
         assertThat(service.search(QUERY, KEYWORD, StudyStatus.RECRUITING, 5))
@@ -128,7 +177,7 @@ class StudyPostSemanticSearchServiceTest {
     void 두_검색_모두_실패하면_빈_목록이다() {
         when(repository.findFulltextIdsByRelevance(anyString(), any(), anyInt()))
                 .thenThrow(new DataAccessResourceFailureException("MySQL down"));
-        when(vectorService.search(anyString(), anyInt())).thenThrow(new VectorSearchException("Qdrant down"));
+        when(vectorService.search(anyString(), anyInt(), any())).thenThrow(new VectorSearchException("Qdrant down"));
 
         assertThat(service.search(QUERY, KEYWORD, StudyStatus.RECRUITING, 5)).isEmpty();
     }
@@ -275,7 +324,7 @@ class StudyPostSemanticSearchServiceTest {
     }
 
     private void vectorReturns(Long... ids) {
-        when(vectorService.search(anyString(), anyInt()))
+        when(vectorService.search(anyString(), anyInt(), any()))
                 .thenReturn(Arrays.stream(ids).map(id -> new VectorSearchResult(id, 0.7f)).toList());
     }
 

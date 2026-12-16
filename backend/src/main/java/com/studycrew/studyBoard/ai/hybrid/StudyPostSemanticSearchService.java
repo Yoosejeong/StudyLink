@@ -16,15 +16,18 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * 순위는 Vector(자연어 질문) 검색으로 정하고, FULLTEXT(키워드)는 Vector 후보가 없을 때만 대체 경로로 사용한다.
- * Gemini·Qdrant 장애, Vector 검색이 꺼진 환경(app.vector.enabled 미설정)에서도 FULLTEXT로 답할 수 있고,
- * 어느 경로든 기술 조건과 모집 상태 검증은 그대로 적용한다.
+ * 순위는 Vector(자연어 질문) 검색으로 정하고, FULLTEXT(키워드)는 두 경우에만 쓴다.
+ * - 대체: Vector 후보가 없을 때(Gemini·Qdrant 장애, app.vector.enabled 미설정) FULLTEXT 결과로 답한다
+ * - 보충: 기술 조건이 있는데 조건을 만족하는 글이 모자라면, 같은 조건을 통과한 FULLTEXT 글을 Vector 결과 뒤에 채운다
+ * 어느 경로든 기술 조건과 모집 상태는 MySQL 원본으로 다시 검증한다.
  *
  * 처음에는 두 후보를 RRF로 섞었지만, 평가(evaluation-results/expanded-2026-12-14)에서 섞어도 순위 이득이 없고
  * 키워드만 겹치는 글이 올라오는 노이즈가 확인되어 결합을 그만뒀다. 같은 후보로 방식을 비교하는 평가용
@@ -35,6 +38,8 @@ import java.util.stream.Collectors;
 public class StudyPostSemanticSearchService {
 
     static final int CANDIDATE_SIZE = 10;
+    // 기술 조건이 있으면 조건을 만족하는 글이 의미상 상위 10개 밖에 있을 수 있어 넉넉히 가져와 거른다
+    static final int TECH_CANDIDATE_SIZE = 30;
     public static final int DEFAULT_TOP_K = 5;
 
     private final StudyPostRepository studyPostRepository;
@@ -57,8 +62,8 @@ public class StudyPostSemanticSearchService {
     }
 
     /**
-     * 질문의 기술 조건을 함께 반환한다. 조건이 있으면 조건을 만족하는 글만 남기고 부족한 수를 채우지 않는다.
-     * AMBIGUOUS면 의도를 확정할 수 없어 검색하지 않고 빈 결과를 반환한다.
+     * 질문의 기술 조건을 함께 반환한다. 조건이 있으면 조건을 만족하는 글만 남기고, 조건을 만족하지 않는 글로
+     * 부족한 수를 채우지 않는다. AMBIGUOUS면 의도를 확정할 수 없어 검색하지 않고 빈 결과를 반환한다.
      */
     public SearchOutcome searchWithCondition(String query, String keyword, StudyStatus status, int topK) {
         TechCondition condition = TechQueryParser.parse(query, keyword);
@@ -66,22 +71,64 @@ public class StudyPostSemanticSearchService {
             log.info("검색: 기술 조건이 불명확해 결과를 반환하지 않습니다. condition={}", condition);
             return new SearchOutcome(List.of(), condition);
         }
-        List<Long> vectorIds = vectorCandidates(query);
-        // FULLTEXT는 Vector 후보가 하나도 없을 때만 조회한다 (Vector 장애·비활성 대비)
-        List<Long> fulltextIds = vectorIds.isEmpty() ? fulltextCandidates(keyword, status) : List.of();
-        List<HybridSearchResult> ranked = vectorIds.isEmpty()
-                ? RrfFusion.fuse(fulltextIds, List.of(), RrfFusion.DEFAULT_K)
-                : RrfFusion.fuse(List.of(), vectorIds, RrfFusion.DEFAULT_K);
-        List<HybridSearchResult> results = filterValid(ranked, status, topK, condition);
+        int candidateSize = condition.filtersResults() ? TECH_CANDIDATE_SIZE : CANDIDATE_SIZE;
+        List<Long> vectorIds = vectorCandidates(query, status, candidateSize);
+        List<Long> fulltextIds = List.of();
+        String source;
+        List<HybridSearchResult> results;
+        if (vectorIds.isEmpty()) {
+            source = "FULLTEXT_FALLBACK";
+            fulltextIds = fulltextCandidates(keyword, status, candidateSize);
+            results = filterValid(fulltextRanked(fulltextIds), status, topK, condition);
+        } else {
+            source = "VECTOR";
+            results = filterValid(RrfFusion.fuse(List.of(), vectorIds, RrfFusion.DEFAULT_K), status, topK, condition);
+            if (condition.filtersResults() && results.size() < topK) {
+                fulltextIds = fulltextCandidates(keyword, status, candidateSize);
+                List<HybridSearchResult> supplement =
+                        filterValid(fulltextRanked(fulltextIds), status, candidateSize, condition);
+                int before = results.size();
+                results = appendMissing(results, supplement, topK);
+                if (results.size() > before) {
+                    source = "VECTOR+FULLTEXT_SUPPLEMENT";
+                }
+            }
+        }
         log.info("검색: source={}, condition={}, vectorEnabled={}, vectorIds={}, fulltextIds={}, resultIds={}",
-                vectorIds.isEmpty() ? "FULLTEXT_FALLBACK" : "VECTOR", condition.status(), studyPostVectorService != null,
+                source, condition.status(), studyPostVectorService != null,
                 vectorIds, fulltextIds, results.stream().map(HybridSearchResult::studyPostId).toList());
         return new SearchOutcome(results, condition);
     }
 
-    // 평가용: 같은 후보로 Vector·FULLTEXT·RRF 결합 방식을 비교할 수 있게 두 후보를 모두 조회한다
+    // 평가용: 같은 후보로 Vector·FULLTEXT·RRF 결합 방식을 비교할 수 있게 두 후보를 모두 조회한다.
+    // 저장된 평가 후보와 같은 조건(각 10개, 모집 상태 필터 없음)을 유지한다.
     public Candidates collectCandidates(String query, String keyword, StudyStatus status) {
-        return new Candidates(fulltextCandidates(keyword, status), vectorCandidates(query));
+        return new Candidates(fulltextCandidates(keyword, status, CANDIDATE_SIZE), vectorCandidates(query, null, CANDIDATE_SIZE));
+    }
+
+    private static List<HybridSearchResult> fulltextRanked(List<Long> fulltextIds) {
+        return RrfFusion.fuse(fulltextIds, List.of(), RrfFusion.DEFAULT_K);
+    }
+
+    // Vector 결과 순서를 유지한 채, 아직 없는 글만 뒤에 topK개까지 붙인다
+    private static List<HybridSearchResult> appendMissing(List<HybridSearchResult> base,
+                                                          List<HybridSearchResult> supplement, int topK) {
+        Set<Long> seen = new HashSet<>();
+        List<HybridSearchResult> merged = new ArrayList<>();
+        for (HybridSearchResult result : base) {
+            if (seen.add(result.studyPostId())) {
+                merged.add(result);
+            }
+        }
+        for (HybridSearchResult result : supplement) {
+            if (merged.size() >= topK) {
+                break;
+            }
+            if (seen.add(result.studyPostId())) {
+                merged.add(result);
+            }
+        }
+        return List.copyOf(merged);
     }
 
     public List<HybridSearchResult> filterValid(List<HybridSearchResult> fused, StudyStatus status, int topK) {
@@ -101,24 +148,24 @@ public class StudyPostSemanticSearchService {
                 .toList();
     }
 
-    private List<Long> fulltextCandidates(String keyword, StudyStatus status) {
+    private List<Long> fulltextCandidates(String keyword, StudyStatus status, int size) {
         if (keyword == null || keyword.isBlank()) {
             return List.of();
         }
         try {
-            return studyPostRepository.findFulltextIdsByRelevance(keyword, status, CANDIDATE_SIZE);
+            return studyPostRepository.findFulltextIdsByRelevance(keyword, status, size);
         } catch (RuntimeException e) {
-            log.warn("검색: FULLTEXT 검색 실패, 결과 없이 반환합니다. cause={}", e.toString());
+            log.warn("검색: FULLTEXT 검색 실패, FULLTEXT 결과 없이 진행합니다. cause={}", e.toString());
             return List.of();
         }
     }
 
-    private List<Long> vectorCandidates(String query) {
+    private List<Long> vectorCandidates(String query, @Nullable StudyStatus status, int size) {
         if (studyPostVectorService == null || query == null || query.isBlank()) {
             return List.of();
         }
         try {
-            return studyPostVectorService.search(query, CANDIDATE_SIZE).stream()
+            return studyPostVectorService.search(query, size, status).stream()
                     .map(VectorSearchResult::studyPostId)
                     .toList();
         } catch (RuntimeException e) {

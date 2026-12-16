@@ -102,7 +102,7 @@ class StudyPostTechCandidateLimitIntegrationTest {
     }
 
     @Test
-    void 조건을_만족하는_글이_후보_밖에_있으면_찾지_못한다_현재_한계() {
+    void 조건을_만족하는_글이_상위_10개_밖에_있어도_후보를_넉넉히_가져와_찾는다() {
         String query = "Swift 스터디 찾아줘";
         Candidates candidates = searchService.collectCandidates(query, "Swift", StudyStatus.RECRUITING);
         SearchOutcome outcome = searchService.searchWithCondition(query, "Swift", StudyStatus.RECRUITING, 5);
@@ -110,10 +110,13 @@ class StudyPostTechCandidateLimitIntegrationTest {
         // 조건을 만족하는 Swift 글은 DB에 있다 (SwiftUI 글은 관련 기술이라 조건 불충족)
         assertThat(TechConditionMatcher.matches(TechQueryParser.parse(query), textOf(SWIFT_POST))).isTrue();
 
-        // FULLTEXT("Swift"가 SwiftUI에도 매칭)·Vector 후보 10개를 모두 SwiftUI 글이 차지해 Swift 글이 후보에 없고, 결과가 비어 있다
+        // 상위 10개 후보는 FULLTEXT("Swift"가 SwiftUI에도 매칭)·Vector 모두 SwiftUI 글이 차지한다.
+        // 이전에는 이 10개만 거르고 끝나 결과가 비어 있었다 (#70)
         assertThat(candidates.fulltextIds()).hasSize(10).doesNotContain(SWIFT_POST);
         assertThat(candidates.vectorIds()).hasSize(10).doesNotContain(SWIFT_POST);
-        assertThat(outcome.results()).isEmpty();
+
+        // 기술 조건이 있으면 Vector 후보를 30개까지 가져와 거르므로 11위 이하의 Swift 글을 찾는다
+        assertThat(outcome.results()).extracting(HybridSearchResult::studyPostId).containsExactly(SWIFT_POST);
     }
 
     @Test
