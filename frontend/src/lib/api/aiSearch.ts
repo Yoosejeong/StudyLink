@@ -5,7 +5,8 @@ export type AiSearchStatus =
 	| 'RECOMMENDED'
 	| 'SEARCH_RESULTS_ONLY'
 	| 'NO_RESULT'
-	| 'NEEDS_CLARIFICATION';
+	| 'NEEDS_CLARIFICATION'
+	| 'SEARCH_UNAVAILABLE';
 
 export interface AiRecommendation {
 	studyPostId: number;

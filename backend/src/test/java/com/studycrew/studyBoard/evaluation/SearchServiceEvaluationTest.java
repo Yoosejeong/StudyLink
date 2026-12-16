@@ -28,7 +28,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * 질문마다 Gemini Embedding을 호출하므로 SEARCH_EVAL=true, GEMINI_API_KEY가 있을 때만 실행한다.
  */
 @SpringBootTest(properties = {
-        "spring.datasource.url=jdbc:mysql://localhost:3306/studycrewdb"
+        "spring.datasource.url=jdbc:mysql://localhost:3306/${SEARCH_EVAL_DB:studycrewdb}"
                 + "?allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=Asia/Seoul&characterEncoding=UTF-8",
         "spring.jpa.hibernate.ddl-auto=none",
         "spring.jpa.show-sql=false",
@@ -36,7 +36,7 @@ import static org.assertj.core.api.Assertions.assertThat;
         "app.vector.enabled=true",
         "app.vector.qdrant-host=localhost",
         "app.vector.qdrant-grpc-port=6334",
-        "app.vector.collection=study_posts",
+        "app.vector.collection=${SEARCH_EVAL_COLLECTION:study_posts}",
         "app.vector.dimensions=768",
         "app.vector.embedding-model=gemini-embedding-001",
         "app.vector.gemini-api-key=${GEMINI_API_KEY}"

@@ -32,6 +32,9 @@ class TechDictionaryTest {
         assertThat(ids("TypeScript 심화반")).containsExactly("TYPESCRIPT");
         assertThat(ids("MySQL 튜닝")).containsExactly("MYSQL");
         assertThat(ids("Node.js 서버")).containsExactly("NODE_JS");
+        // 모집글 본문의 "React.js"도 React 하나로 인식해야 React 조건을 통과하고 JavaScript로 오인하지 않는다
+        assertThat(ids("React.js로 블로그를 만듭니다")).containsExactly("REACT");
+        assertThat(ids("Express.js 서버")).doesNotContain("JAVASCRIPT");
     }
 
     @Test
@@ -47,7 +50,7 @@ class TechDictionaryTest {
     void 사전에서_별칭과_관련_기술은_분리되어_있다() {
         TechTerm react = dictionary.term("REACT").orElseThrow();
 
-        assertThat(react.aliases()).containsExactlyInAnyOrder("react", "리액트");
+        assertThat(react.aliases()).containsExactlyInAnyOrder("react", "react.js", "reactjs", "리액트");
         assertThat(react.related()).contains("REACT_NATIVE");
     }
 

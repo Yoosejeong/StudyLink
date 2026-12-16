@@ -62,7 +62,15 @@ public class AiSearchSession {
         toolResults.add(status);
     }
 
-    /** Tool이 검색을 끝내 검증된 결과를 남겼는지. 키워드 오류나 Tool 실행 실패는 검색하지 않은 것으로 본다. */
+    /**
+     * 검색이 장애로 한 번도 이뤄지지 못했는지. 한 번이라도 정상 완료된 검색이 있으면 장애로 보지 않는다
+     * (첫 Tool 호출은 장애였지만 다음 호출이 성공한 경우).
+     */
+    public synchronized boolean isSearchUnavailable() {
+        return toolResults.contains(StudySearchTool.SEARCH_UNAVAILABLE) && !hasCompletedSearch();
+    }
+
+    /** Tool이 검색을 끝내 검증된 결과를 남겼는지. 키워드 오류, Tool 실행 실패, 검색 장애는 검색하지 않은 것으로 본다. */
     public synchronized boolean hasCompletedSearch() {
         return toolResults.stream().anyMatch(COMPLETED_RESULTS::contains);
     }

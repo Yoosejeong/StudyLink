@@ -277,6 +277,15 @@
 						class="mt-3 text-sm text-[#252A32] underline">일반 검색으로 찾아보기</button
 					>
 				</div>
+			{:else if data.status === 'SEARCH_UNAVAILABLE'}
+				<div class="py-12 text-center text-gray-500" role="alert">
+					<p>{data.message}</p>
+					<button
+						type="button"
+						on:click={onSwitchToGeneral}
+						class="mt-3 text-sm text-[#252A32] underline">일반 검색으로 찾아보기</button
+					>
+				</div>
 			{:else if data.status === 'NEEDS_CLARIFICATION'}
 				<div class="rounded-lg border border-[#E2E5E9] bg-white p-4 text-sm text-gray-700">
 					{data.message}

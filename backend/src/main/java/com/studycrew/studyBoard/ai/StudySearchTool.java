@@ -26,6 +26,9 @@ import java.util.stream.Collectors;
 @Component
 @RequiredArgsConstructor
 public class StudySearchTool {
+    /** Gemini·Qdrant 장애로 검색하지 못함. 정상 완료(OK·NO_RESULT)가 아니라 다시 검색할 수 있는 상태로 본다 */
+    static final String SEARCH_UNAVAILABLE = "SEARCH_UNAVAILABLE";
+
     private final StudyPostSemanticSearchService searchService;
     private final StudyPostRepository studyPostRepository;
 
@@ -61,6 +64,13 @@ public class StudySearchTool {
                 }
                 log.info("AI searchStudies completed: requestId={}, status=AMBIGUOUS", requestId(session));
                 return record(session, new SearchResult("AMBIGUOUS", "기술 조건이 불명확합니다. 원하는 기술 조합을 사용자에게 확인하세요.", List.of()));
+            }
+
+            if (outcome.searchUnavailable()) {
+                log.warn("AI searchStudies completed: requestId={}, status={}", requestId(session), SEARCH_UNAVAILABLE);
+                return record(session, new SearchResult(SEARCH_UNAVAILABLE,
+                        "검색 서비스에 일시적인 장애가 있어 검색하지 못했습니다. 결과가 없다고 하지 말고 잠시 후 다시 시도하도록 안내하세요.",
+                        List.of()));
             }
 
             List<StudySummary> studies = summaries(outcome.results());

@@ -8,6 +8,7 @@ import io.qdrant.client.grpc.Collections.Distance;
 import io.qdrant.client.grpc.Collections.VectorParams;
 import io.qdrant.client.grpc.JsonWithInt.Value;
 import io.qdrant.client.grpc.Points.DeletePoints;
+import io.qdrant.client.grpc.Points.Filter;
 import io.qdrant.client.grpc.Points.PointStruct;
 import io.qdrant.client.grpc.Points.PointsIdsList;
 import io.qdrant.client.grpc.Points.PointsSelector;
@@ -18,6 +19,7 @@ import io.qdrant.client.grpc.Points.UpsertPoints;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
@@ -27,6 +29,7 @@ import java.util.Optional;
 import java.util.concurrent.ExecutionException;
 import java.util.stream.IntStream;
 
+import static io.qdrant.client.ConditionFactory.matchKeyword;
 import static io.qdrant.client.PointIdFactory.id;
 import static io.qdrant.client.QueryFactory.nearest;
 import static io.qdrant.client.ValueFactory.value;
@@ -79,13 +82,24 @@ public class StudyPostVectorStore {
     }
 
     public List<VectorSearchResult> search(float[] queryVector, int topK) {
-        QueryPoints request = QueryPoints.newBuilder()
+        return search(queryVector, topK, null);
+    }
+
+    /**
+     * status가 있으면 그 모집 상태의 글만 후보로 가져온다.
+     * 마감 글이 상위 후보 자리를 차지해, 걸러진 뒤 모집 중인 글이 남지 않는 문제를 막는다.
+     * payload는 Outbox로 비동기 동기화되므로 호출하는 쪽은 MySQL 원본으로 다시 검증해야 한다.
+     */
+    public List<VectorSearchResult> search(float[] queryVector, int topK, @Nullable StudyStatus status) {
+        QueryPoints.Builder request = QueryPoints.newBuilder()
                 .setCollectionName(props.collection())
                 .setQuery(nearest(queryVector))
                 .setLimit(topK)
-                .setWithPayload(enable(false))
-                .build();
-        return await(qdrantClient.queryAsync(request), "벡터 검색").stream()
+                .setWithPayload(enable(false));
+        if (status != null) {
+            request.setFilter(Filter.newBuilder().addMust(matchKeyword(STUDY_STATUS, status.name())));
+        }
+        return await(qdrantClient.queryAsync(request.build()), "벡터 검색").stream()
                 .map(point -> new VectorSearchResult(point.getId().getNum(), point.getScore()))
                 .toList();
     }

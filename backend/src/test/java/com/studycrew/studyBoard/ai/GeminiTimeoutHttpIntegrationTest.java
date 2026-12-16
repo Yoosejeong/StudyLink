@@ -176,6 +176,31 @@ class GeminiTimeoutHttpIntegrationTest {
     }
 
     @Test
+    void Chat과_임베딩이_모두_실패하고_기술_조건이_없으면_결과_없음이_아니라_검색_불가로_응답한다(CapturedOutput output) {
+        GEMINI.chat.add(Step.UNAVAILABLE);
+        GEMINI.embedding = Step.UNAVAILABLE;
+
+        // 기술 조건이 없어 FULLTEXT 키워드도 없다. 예전에는 "조건에 맞는 스터디가 없다"고 안내했다 (#70)
+        AiSearchResponse response = aiSearchService.search("user@test.com", "코딩테스트 같이 준비할 사람");
+
+        assertThat(response.status()).isEqualTo(Status.SEARCH_UNAVAILABLE);
+        assertThat(response.recommendations()).isEmpty();
+        assertThat(output).contains("cause=GEMINI_CALL_FAILED_BEFORE_TOOL").contains("source=UNAVAILABLE");
+    }
+
+    @Test
+    void Chat과_임베딩이_모두_실패해도_기술_조건이_있으면_FULLTEXT로_찾은_결과를_반환한다() {
+        GEMINI.chat.add(Step.UNAVAILABLE);
+        GEMINI.embedding = Step.UNAVAILABLE;
+
+        // 기술 조건이 있으면 질문 전체를 FULLTEXT 키워드로 써서 검색할 수 있으므로 검색 불가가 아니다
+        AiSearchResponse response = aiSearchService.search("user@test.com", "Java 스터디 찾아줘");
+
+        assertThat(response.status()).isEqualTo(Status.SEARCH_RESULTS_ONLY);
+        assertThat(ids(response)).containsExactly(JAVA);
+    }
+
+    @Test
     void Tool_호출_후_Chat_2차_요청이_지연되면_다시_검색하지_않고_검증된_후보를_반환한다(CapturedOutput output) {
         GEMINI.chat.add(Step.CALL_SEARCH_TOOL);
         GEMINI.chat.add(Step.DELAY);
